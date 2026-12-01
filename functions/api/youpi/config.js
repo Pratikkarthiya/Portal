@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
   const fee = user && user.application_fee ? user.application_fee : 200.00;
 
   return jsonResponse({
-    vpa: 'pratikkarthiya6@oksbi',
+    vpa: 'karthiya1@fam',
     merchantName: 'Pratik Karthiya',
     amount: fee,
     verificationMode: 'MANUAL_UTR'

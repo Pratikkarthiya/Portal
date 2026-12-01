@@ -14,7 +14,7 @@ export async function onRequestPost({ request, env }) {
   return jsonResponse({
     success: true,
     orderId,
-    vpa: 'pratikkarthiya6@oksbi',
+    vpa: 'karthiya1@fam',
     merchantName: 'Pratik Karthiya',
     amount: fee * 5,
     currency: 'INR',

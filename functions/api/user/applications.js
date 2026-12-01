@@ -155,7 +155,7 @@ export async function onRequestPost({ request, env }) {
 
       if (!bankEvent) {
         return jsonResponse({
-          error: `❌ Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${feePerApp.toFixed(2)} to UPI ID pratikkarthiya6@oksbi and enter the genuine 12-digit UTR.`,
+          error: `❌ Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${feePerApp.toFixed(2)} to UPI ID karthiya1@fam and enter the genuine 12-digit UTR.`,
           requiresPayment: true,
           isOneTimePayment: true,
           amountDue: feePerApp,
@@ -241,7 +241,7 @@ export async function onRequestPost({ request, env }) {
 
       if (!bankEvent) {
         return jsonResponse({
-          error: `❌ Batch Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${batchAmount.toFixed(2)} to UPI ID pratikkarthiya6@oksbi and enter the genuine 12-digit UTR.`,
+          error: `❌ Batch Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${batchAmount.toFixed(2)} to UPI ID karthiya1@fam and enter the genuine 12-digit UTR.`,
           requiresPayment: true,
           batchTotal: batchAmount
         }, 400);

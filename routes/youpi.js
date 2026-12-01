@@ -4,7 +4,7 @@ const { queryOne, queryAll } = require('../db');
 const router = express.Router();
 
 const YOUPI_CONFIG = {
-  vpa: 'pratikkarthiya6@oksbi',
+  vpa: 'karthiya1@fam',
   merchantName: 'Pratik Karthiya',
   verificationMode: 'MANUAL_UTR'
 };

@@ -218,7 +218,7 @@ router.post('/applications', requireUser, rejectIfShutdown, (req, res) => {
 
       if (!bankEvent) {
         return res.status(400).json({
-          error: `❌ Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${feePerApp.toFixed(2)} to UPI ID pratikkarthiya6@oksbi and enter the genuine 12-digit UTR.`,
+          error: `❌ Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${feePerApp.toFixed(2)} to UPI ID karthiya1@fam and enter the genuine 12-digit UTR.`,
           requiresPayment: true,
           isOneTimePayment: true,
           amountDue: feePerApp,
@@ -453,7 +453,7 @@ function handleWalletTopup(req, res) {
   const bankEvent = queryOne('SELECT id, amount, used_by_user_id FROM bank_events WHERE utr = ?', [utrNumber]);
   if (!bankEvent) {
     return res.status(400).json({
-      error: `❌ Payment Failed: UTR "${utrNumber}" is invalid or not received by bank. Please ensure you transferred ₹${amount.toFixed(2)} to UPI ID pratikkarthiya6@oksbi and entered the genuine 12-digit UTR.`
+      error: `❌ Payment Failed: UTR "${utrNumber}" is invalid or not received by bank. Please ensure you transferred ₹${amount.toFixed(2)} to UPI ID karthiya1@fam and entered the genuine 12-digit UTR.`
     });
   }
 

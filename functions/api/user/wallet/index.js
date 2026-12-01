@@ -92,7 +92,7 @@ export async function onRequestPost({ request, env }) {
 
     if (!bankEvent) {
       return jsonResponse({
-        error: `❌ Payment Failed: UTR "${utrNumber}" is invalid or not received by bank. Please ensure you transferred ₹${amount.toFixed(2)} to UPI ID pratikkarthiya6@oksbi and entered the genuine 12-digit UTR.`
+        error: `❌ Payment Failed: UTR "${utrNumber}" is invalid or not received by bank. Please ensure you transferred ₹${amount.toFixed(2)} to UPI ID karthiya1@fam and entered the genuine 12-digit UTR.`
       }, 400);
     }
 
