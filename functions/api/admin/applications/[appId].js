@@ -1,4 +1,4 @@
-import { getSession, jsonResponse, sendTelegramToChat, escapeTgHtml } from '../../../utils.js';
+import { getSession, jsonResponse, sendTelegramToChat, escapeTgHtml, ensureOperatorsTable, ensureApplicationsReviewedByColumn } from '../../../utils.js';
 
 export async function onRequestPut({ request, params, env }) {
   const session = await getSession(request, env);
@@ -6,10 +6,11 @@ export async function onRequestPut({ request, params, env }) {
     return jsonResponse({ error: 'Admin or Operator access required' }, 401);
   }
   const isOperator = session.user_type === 'operator';
+  await ensureApplicationsReviewedByColumn(env);
 
   const appId = params.appId;
   const existing = await env.DB.prepare(
-    'SELECT id, user_id, status, admin_remarks, application_number, date_of_birth, app_password, payment_status, payment_id, payment_amount, payment_method, paid_at, result_photo_url FROM applications WHERE id = ?'
+    'SELECT id, user_id, status, admin_remarks, application_number, date_of_birth, app_password, payment_status, payment_id, payment_amount, payment_method, paid_at, result_photo_url, reviewed_by FROM applications WHERE id = ?'
   ).bind(appId).first();
 
   if (!existing) {
@@ -58,6 +59,17 @@ export async function onRequestPut({ request, params, env }) {
     newPaidAt = null;
   }
 
+  let newReviewedBy = existing.reviewed_by || '';
+  if (body.status !== undefined) {
+    if (isOperator) {
+      await ensureOperatorsTable(env);
+      const op = await env.DB.prepare('SELECT name, username FROM operators WHERE id = ?').bind(session.user_id).first();
+      newReviewedBy = op ? `${op.name} (${op.username})` : `Operator #${session.user_id}`;
+    } else {
+      newReviewedBy = 'Admin';
+    }
+  }
+
   await env.DB.prepare(`
     UPDATE applications 
     SET status = ?, 
@@ -70,13 +82,14 @@ export async function onRequestPut({ request, params, env }) {
         payment_amount = ?,
         payment_method = ?,
         paid_at = ?,
-        result_photo_url = ?, 
+        result_photo_url = ?,
+        reviewed_by = ?,
         reviewed_at = datetime("now") 
     WHERE id = ?
   `).bind(
     newStatus, newRemarks, newAppNum, newDob, newPass,
     newPaymentStatus, newPaymentId, newPaymentAmount, newPaymentMethod, newPaidAt,
-    newResultPhotoUrl, appId
+    newResultPhotoUrl, newReviewedBy, appId
   ).run();
 
   let message = `Application #${newAppNum} updated successfully`;

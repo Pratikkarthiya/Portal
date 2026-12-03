@@ -1,4 +1,4 @@
-import { getSession, jsonResponse } from '../../../utils.js';
+import { getSession, jsonResponse, ensureApplicationsReviewedByColumn } from '../../../utils.js';
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
@@ -6,13 +6,14 @@ export async function onRequestGet({ request, env }) {
     return jsonResponse({ error: 'Admin or Operator access required' }, 401);
   }
   const isOperator = session.user_type === 'operator';
+  await ensureApplicationsReviewedByColumn(env);
 
   // Lightweight query: Excludes massive Base64 strings from the JSON response
   // Images are served asynchronously and cached via /api/media/:appId/:type
   const { results: rawApps } = await env.DB.prepare(`
     SELECT a.id, a.user_id, a.application_number, a.date_of_birth, a.app_password,
            a.payment_status, a.payment_id, a.payment_amount, a.payment_method, a.paid_at,
-           a.status, a.admin_remarks, a.submitted_at, a.reviewed_at,
+           a.status, a.admin_remarks, a.submitted_at, a.reviewed_at, a.reviewed_by,
            (a.photo_url IS NOT NULL AND a.photo_url != '') AS has_photo,
            (a.payment_screenshot_url IS NOT NULL AND a.payment_screenshot_url != '') AS has_receipt,
            (a.result_photo_url IS NOT NULL AND a.result_photo_url != '') AS has_result,

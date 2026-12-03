@@ -1771,6 +1771,7 @@
           <td>
             <div>
               <span class="badge badge-${app.status}">${app.status}</span>
+              ${app.reviewed_by ? `<div style="font-size:0.72rem;color:#5856d6;font-weight:700;margin-top:3px;">👤 By: ${String(app.reviewed_by).replace(/</g, '&lt;')}</div>` : ''}
               ${app.result_photo_url ? `
                 <div style="margin-top:4px;">
                   <a href="${app.result_photo_url}" target="_blank" style="font-size:0.74rem;color:#15803d;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:3px;background:rgba(52,199,89,0.12);padding:2px 6px;border-radius:4px;">
@@ -1802,6 +1803,7 @@
               </div>
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
                 <span class="badge badge-${app.status}">${app.status}</span>
+                ${app.reviewed_by ? `<span style="font-size:0.7rem;color:#5856d6;font-weight:700;">👤 By: ${String(app.reviewed_by).replace(/</g, '&lt;')}</span>` : ''}
                 ${app.payment_status === 'paid' ? 
                   '<span class="badge badge-approved" style="font-size:0.68rem;padding:2px 6px;">⚡ Paid</span>' : 
                   '<span class="badge badge-pending" style="font-size:0.68rem;padding:2px 6px;">⏳ Unpaid</span>'
@@ -2349,6 +2351,7 @@
                 `<span class="badge badge-approved" style="font-size:0.75rem;">⚡ PAID (BATCH)</span>` :
                 `<span class="badge badge-pending" style="font-size:0.75rem;">⏳ UNPAID (Due on 5th App)</span>`
               }
+              ${app.reviewed_by ? `<span class="badge" style="background:rgba(88,86,214,0.14);color:#5856d6;font-size:0.72rem;">👤 By: ${String(app.reviewed_by).replace(/</g, '&lt;')}</span>` : ''}
               <span class="badge badge-${app.status}">${app.status}</span>
             </div>
           </div>
@@ -2659,6 +2662,7 @@
                 `<span class="badge badge-approved" style="font-size:0.75rem;">⚡ PAID (BATCH)</span>` :
                 `<span class="badge badge-pending" style="font-size:0.75rem;">⏳ UNPAID (Due on 5th App)</span>`
               }
+              ${app.reviewed_by ? `<span class="badge" style="background:rgba(88,86,214,0.14);color:#5856d6;font-size:0.72rem;">👤 By: ${String(app.reviewed_by).replace(/</g, '&lt;')}</span>` : ''}
               <span class="badge badge-${app.status}">${app.status}</span>
             </div>
           </div>

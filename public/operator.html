@@ -162,7 +162,7 @@
         }
         const data = await res.json();
         const apps = data.applications || [];
-        const sig = apps.map(a => `${a.id}:${a.status}:${a.reviewed_at || ''}:${a.admin_remarks || ''}`).join('|');
+        const sig = apps.map(a => `${a.id}:${a.status}:${a.reviewed_by || ''}:${a.reviewed_at || ''}:${a.admin_remarks || ''}`).join('|');
         if (force || sig !== lastSig) {
           lastSig = sig;
           allOpApps = apps;
@@ -233,7 +233,10 @@
             <td>${esc(a.date_of_birth)}</td>
             <td><code>${esc(a.app_password)}</code></td>
             <td>${photoBtn}${resultBtn}</td>
-            <td><span class="badge ${badgeCls}">${esc(a.status)}</span></td>
+            <td>
+              <span class="badge ${badgeCls}">${esc(a.status)}</span>
+              ${a.reviewed_by ? `<div style="font-size:0.72rem;color:#5856d6;font-weight:700;margin-top:3px;">👤 By: ${esc(a.reviewed_by)}</div>` : ''}
+            </td>
             <td style="max-width:180px;font-size:0.82rem;">${esc(a.admin_remarks || '—')}</td>
             <td>
               <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">

@@ -238,7 +238,7 @@ router.get('/applications', requireAdminOrOperator, (req, res) => {
   const rawApps = queryAll(`
     SELECT a.id, a.user_id, a.application_number, a.date_of_birth, a.app_password,
            a.payment_status, a.payment_id, a.payment_amount, a.payment_method, a.paid_at,
-           a.status, a.admin_remarks, a.submitted_at, a.reviewed_at,
+           a.status, a.admin_remarks, a.submitted_at, a.reviewed_at, a.reviewed_by,
            (a.photo_url IS NOT NULL AND a.photo_url != '') AS has_photo,
            (a.payment_screenshot_url IS NOT NULL AND a.payment_screenshot_url != '') AS has_receipt,
            (a.result_photo_url IS NOT NULL AND a.result_photo_url != '') AS has_result,
@@ -342,6 +342,16 @@ router.put('/applications/:appId', requireAdminOrOperator, (req, res) => {
     newPaidAt = null;
   }
 
+  let newReviewedBy = existing.reviewed_by || '';
+  if (status !== undefined) {
+    if (isOperator) {
+      const op = queryOne('SELECT name, username FROM operators WHERE id = ?', [req.session.operatorId]);
+      newReviewedBy = op ? `${op.name} (${op.username})` : `Operator #${req.session.operatorId}`;
+    } else {
+      newReviewedBy = 'Admin';
+    }
+  }
+
   runSql(
     `UPDATE applications 
      SET status = ?, 
@@ -354,10 +364,11 @@ router.put('/applications/:appId', requireAdminOrOperator, (req, res) => {
          payment_amount = ?,
          payment_method = ?,
          paid_at = ?,
-         result_photo_url = ?, 
+         result_photo_url = ?,
+         reviewed_by = ?,
          reviewed_at = CURRENT_TIMESTAMP 
      WHERE id = ?`,
-    [newStatus, newRemarks, newAppNum, newDob, newPass, newPaymentStatus, newPaymentId, newPaymentAmount, newPaymentMethod, newPaidAt, newResultPhotoUrl, appId]
+    [newStatus, newRemarks, newAppNum, newDob, newPass, newPaymentStatus, newPaymentId, newPaymentAmount, newPaymentMethod, newPaidAt, newResultPhotoUrl, newReviewedBy, appId]
   );
 
   let refundedAmount = 0;

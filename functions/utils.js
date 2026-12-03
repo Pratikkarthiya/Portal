@@ -56,6 +56,15 @@ export async function ensureOperatorsTable(env) {
   `).run();
 }
 
+let _reviewedByColEnsured = false;
+export async function ensureApplicationsReviewedByColumn(env) {
+  if (!env?.DB || _reviewedByColEnsured) return;
+  try {
+    await env.DB.prepare('ALTER TABLE applications ADD COLUMN reviewed_by TEXT DEFAULT ""').run();
+  } catch (e) {}
+  _reviewedByColEnsured = true;
+}
+
 export async function getPortalShutdownState(env) {
   const defaultMsg = 'Portal is temporarily closed by Admin. Work is paused—please check back later.';
   try {
