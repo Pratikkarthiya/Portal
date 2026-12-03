@@ -381,6 +381,7 @@ router.put('/applications/:appId', requireAdminOrOperator, (req, res) => {
   let message = `Application #${newAppNum} updated successfully`;
   if (paymentStatus === 'paid' && status === undefined) message = `Application #${newAppNum} marked as PAID (₹${Number(newPaymentAmount).toFixed(2)}, Ref: ${newPaymentId})`;
   else if (paymentStatus === 'unpaid' && status === undefined) message = `Application #${newAppNum} marked as UNPAID`;
+  else if (status === 'processing') message = `Application #${newAppNum} marked as Processing`;
   else if (status === 'correction') message = `Application #${newAppNum} sent for Candidate Correction`;
   else if (status === 'approved') message = `Application #${newAppNum} approved successfully`;
   else if (status === 'rejected') {
@@ -394,7 +395,7 @@ router.put('/applications/:appId', requireAdminOrOperator, (req, res) => {
     status !== undefined &&
     (status !== existing.status || (status === 'approved' && resultPhotoUrl !== undefined));
 
-  if (shouldNotifyCustomer && ['approved', 'correction', 'rejected'].includes(newStatus)) {
+  if (shouldNotifyCustomer && ['approved', 'processing', 'correction', 'rejected'].includes(newStatus)) {
     try {
       const customer = queryOne('SELECT name, telegram_chat_id FROM users WHERE id = ?', [existing.user_id]);
       if (customer && customer.telegram_chat_id) {
@@ -407,6 +408,8 @@ router.put('/applications/:appId', requireAdminOrOperator, (req, res) => {
           let custMsg = '';
           if (newStatus === 'approved') {
             custMsg = `✅ <b>KP CYBER — APPLICATION APPROVED!</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${esc(customer.name)}\n📝 <b>App Number:</b> <code>${esc(newAppNum)}</code>${escRem}\n📄 Check your dashboard to view/download your result!\n🔗 <a href="https://portal-2a3.pages.dev">Open Portal</a>`;
+          } else if (newStatus === 'processing') {
+            custMsg = `🔄 <b>KP CYBER — APPLICATION IN PROCESSING</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${esc(customer.name)}\n📝 <b>App Number:</b> <code>${esc(newAppNum)}</code>${escRem}\n⏳ Your application is currently being processed.`;
           } else if (newStatus === 'correction') {
             custMsg = `⚠️ <b>KP CYBER — CORRECTION NEEDED</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${esc(customer.name)}\n📝 <b>App Number:</b> <code>${esc(newAppNum)}</code>${escRem}\n✏️ Please log in to edit and resubmit.`;
           } else if (newStatus === 'rejected') {

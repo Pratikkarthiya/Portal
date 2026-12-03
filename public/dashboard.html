@@ -405,6 +405,7 @@
         <div class="filter-pills" id="appFilterPills">
           <button class="filter-pill active" data-filter="all" onclick="setAppFilter('all')">All</button>
           <button class="filter-pill" data-filter="pending" onclick="setAppFilter('pending')">Pending</button>
+          <button class="filter-pill" data-filter="processing" onclick="setAppFilter('processing')">🔄 Processing</button>
           <button class="filter-pill" data-filter="correction" onclick="setAppFilter('correction')">⚠️ Fix Needed</button>
           <button class="filter-pill" data-filter="approved" onclick="setAppFilter('approved')">Approved</button>
           <button class="filter-pill" data-filter="rejected" onclick="setAppFilter('rejected')">Rejected</button>
@@ -1835,6 +1836,7 @@
       let filtered = allUserApplications;
 
       if (currentAppFilter === 'pending') filtered = filtered.filter(a => a.status === 'pending');
+      else if (currentAppFilter === 'processing') filtered = filtered.filter(a => a.status === 'processing');
       else if (currentAppFilter === 'correction') filtered = filtered.filter(a => a.status === 'correction');
       else if (currentAppFilter === 'approved') filtered = filtered.filter(a => a.status === 'approved');
       else if (currentAppFilter === 'rejected') filtered = filtered.filter(a => a.status === 'rejected');
@@ -1894,7 +1896,7 @@
               </div>
             ` : ''}
           </div>
-          <span class="badge badge-${app.status}">${app.status === 'correction' ? '⚠️ CORRECTION' : app.status}</span>
+          <span class="badge badge-${app.status}">${app.status === 'correction' ? '⚠️ CORRECTION' : (app.status === 'processing' ? '🔄 PROCESSING' : app.status)}</span>
         </div>
       `).join('');
     }

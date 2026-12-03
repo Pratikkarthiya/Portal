@@ -573,6 +573,12 @@ body::before, body::after {
   border: 1px solid rgba(245, 158, 11, 0.45);
 }
 
+.badge-processing {
+  background: rgba(0, 113, 227, 0.15);
+  color: #0071e3;
+  border: 1px solid rgba(0, 113, 227, 0.38);
+}
+
 .btn-warning {
   background: #f59e0b;
   color: #ffffff;

@@ -193,6 +193,7 @@
         <div class="filter-pills" id="adminAppFilterPills">
           <button class="filter-pill active" onclick="setAdminAppFilter('all')">All</button>
           <button class="filter-pill" onclick="setAdminAppFilter('pending')">Pending Review</button>
+          <button class="filter-pill" onclick="setAdminAppFilter('processing')">🔄 Processing</button>
           <button class="filter-pill" onclick="setAdminAppFilter('correction')">⚠️ Correction</button>
           <button class="filter-pill" onclick="setAdminAppFilter('approved')">Approved</button>
           <button class="filter-pill" onclick="setAdminAppFilter('rejected')">Rejected</button>
@@ -1442,12 +1443,12 @@
     }
 
     function openOperatorsModal() {
-      document.getElementById('operatorsModal').classList.add('show');
+      document.getElementById('operatorsModal').classList.add('active');
       loadOperators();
     }
 
     function closeOperatorsModal() {
-      document.getElementById('operatorsModal').classList.remove('show');
+      document.getElementById('operatorsModal').classList.remove('active');
     }
 
     async function loadOperators() {
@@ -1684,6 +1685,7 @@
       let filtered = cachedAllApplications;
 
       if (currentAdminAppFilter === 'pending') filtered = filtered.filter(a => a.status === 'pending');
+      else if (currentAdminAppFilter === 'processing') filtered = filtered.filter(a => a.status === 'processing');
       else if (currentAdminAppFilter === 'correction') filtered = filtered.filter(a => a.status === 'correction');
       else if (currentAdminAppFilter === 'approved') filtered = filtered.filter(a => a.status === 'approved');
       else if (currentAdminAppFilter === 'rejected') filtered = filtered.filter(a => a.status === 'rejected');
@@ -2491,6 +2493,7 @@
           <div class="review-actions" style="flex-wrap:wrap;gap:0.5rem;">
             <input type="text" id="remarks-${app.id}" placeholder="Enter review remarks or reason for correction..." value="${app.admin_remarks || ''}" style="min-width:220px;flex:2;">
             <button class="btn btn-success btn-sm" onclick="reviewApp(${app.id}, 'approved')">✅ Verify & Approve</button>
+            <button class="btn btn-sm" onclick="reviewApp(${app.id}, 'processing')" style="background:rgba(0,113,227,0.15);color:#0071e3;border:1px solid rgba(0,113,227,0.35);font-weight:700;">🔄 Processing</button>
             <button class="btn btn-warning btn-sm" onclick="reviewApp(${app.id}, 'correction')">⚠️ Request Correction</button>
             <button class="btn btn-danger btn-sm" onclick="reviewApp(${app.id}, 'rejected')">❌ Reject</button>
             ${app.payment_status === 'paid'
@@ -2799,6 +2802,7 @@
           <div class="review-actions" style="flex-wrap:wrap;gap:0.5rem;">
             <input type="text" id="remarks-${app.id}" placeholder="Enter review remarks or reason for correction..." value="${app.admin_remarks || ''}" style="min-width:220px;flex:2;">
             <button class="btn btn-success btn-sm" onclick="reviewApp(${app.id}, 'approved')">✅ Verify & Approve</button>
+            <button class="btn btn-sm" onclick="reviewApp(${app.id}, 'processing')" style="background:rgba(0,113,227,0.15);color:#0071e3;border:1px solid rgba(0,113,227,0.35);font-weight:700;">🔄 Processing</button>
             <button class="btn btn-warning btn-sm" onclick="reviewApp(${app.id}, 'correction')">⚠️ Request Correction</button>
             <button class="btn btn-danger btn-sm" onclick="reviewApp(${app.id}, 'rejected')">❌ Reject</button>
             ${app.payment_status === 'paid'
@@ -3019,7 +3023,7 @@
             const badge = card.querySelectorAll('.badge')[1];
             if (badge) {
               badge.className = `badge badge-${status}`;
-              badge.textContent = status === 'correction' ? '⚠️ CORRECTION' : status;
+              badge.textContent = status === 'correction' ? '⚠️ CORRECTION' : (status === 'processing' ? '🔄 PROCESSING' : status);
             }
           }
           alert(data.message || `Application #${appId} marked as "${status}"!`);

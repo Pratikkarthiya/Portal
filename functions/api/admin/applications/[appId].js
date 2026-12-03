@@ -109,6 +109,8 @@ export async function onRequestPut({ request, params, env }) {
     message = `Application #${newAppNum} marked as PAID (₹${Number(newPaymentAmount).toFixed(2)}, Ref: ${newPaymentId})`;
   } else if (body.paymentStatus === 'unpaid' && body.status === undefined) {
     message = `Application #${newAppNum} marked as UNPAID`;
+  } else if (body.status === 'processing') {
+    message = `Application #${newAppNum} marked as Processing`;
   } else if (body.status === 'correction') {
     message = `Application #${newAppNum} sent for Candidate Correction`;
   } else if (body.status === 'approved') {
@@ -124,7 +126,7 @@ export async function onRequestPut({ request, params, env }) {
     body.status !== undefined &&
     (body.status !== existing.status || (body.status === 'approved' && body.resultPhotoUrl !== undefined));
 
-  if (shouldNotifyCustomer && ['approved', 'correction', 'rejected'].includes(newStatus)) {
+  if (shouldNotifyCustomer && ['approved', 'processing', 'correction', 'rejected'].includes(newStatus)) {
     try {
       const customer = await env.DB.prepare('SELECT name, telegram_chat_id FROM users WHERE id = ?')
         .bind(existing.user_id).first();
@@ -138,6 +140,8 @@ export async function onRequestPut({ request, params, env }) {
         if (newStatus === 'approved') {
           custMsg = `✅ <b>KP CYBER — APPLICATION APPROVED!</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${custName}\n📝 <b>App Number:</b> <code>${escApp}</code>${escRem}\n📄 Check your dashboard to view/download your result!\n🔗 <a href="https://portal-2a3.pages.dev">Open Portal</a>`;
           photoToSend = newResultPhotoUrl || '';
+        } else if (newStatus === 'processing') {
+          custMsg = `🔄 <b>KP CYBER — APPLICATION IN PROCESSING</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${custName}\n📝 <b>App Number:</b> <code>${escApp}</code>${escRem}\n⏳ Your application is currently being processed.\n🔗 <a href="https://portal-2a3.pages.dev">Open Portal</a>`;
         } else if (newStatus === 'correction') {
           custMsg = `⚠️ <b>KP CYBER — CORRECTION NEEDED</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${custName}\n📝 <b>App Number:</b> <code>${escApp}</code>${escRem}\n✏️ Please log in to edit and resubmit.\n🔗 <a href="https://portal-2a3.pages.dev">Open Portal</a>`;
         } else if (newStatus === 'rejected') {
