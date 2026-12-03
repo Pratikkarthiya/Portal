@@ -19,6 +19,10 @@ export async function onRequestPut({ request, params, env }) {
 
   const body = await request.json();
 
+  if (isOperator && body.status === 'rejected') {
+    return jsonResponse({ error: 'Operators are not permitted to reject applications.' }, 403);
+  }
+
   const newStatus = body.status !== undefined ? body.status : existing.status;
   const newRemarks = body.remarks !== undefined ? body.remarks : (existing.admin_remarks || '');
   const newAppNum = (!isOperator && body.applicationNumber !== undefined) ? String(body.applicationNumber).trim() : existing.application_number;

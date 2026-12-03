@@ -305,6 +305,10 @@ router.put('/applications/:appId', requireAdminOrOperator, (req, res) => {
 
   const { status, remarks, resultPhotoUrl, applicationNumber, dateOfBirth, appPassword, paymentId, paymentStatus, paymentAmount, paymentMethod } = req.body;
 
+  if (isOperator && status === 'rejected') {
+    return res.status(403).json({ error: 'Operators are not permitted to reject applications.' });
+  }
+
   const newStatus = status !== undefined ? status : existing.status;
   const newRemarks = remarks !== undefined ? remarks : (existing.admin_remarks || '');
   const newAppNum = (!isOperator && applicationNumber !== undefined) ? String(applicationNumber).trim() : existing.application_number;
