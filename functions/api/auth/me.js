@@ -1,4 +1,4 @@
-import { getSession, jsonResponse, getPortalShutdownState, getPortalNoticeState, getRegistrationState } from '../../utils.js';
+import { getSession, jsonResponse, getPortalShutdownState, getPortalNoticeState, getRegistrationState, ensureOperatorsTable } from '../../utils.js';
 
 export async function onRequestGet({ request, env }) {
   const [session, shutdown, notice, regState] = await Promise.all([
@@ -23,6 +23,25 @@ export async function onRequestGet({ request, env }) {
     return jsonResponse({
       loggedIn: true,
       userType: 'admin',
+      portalShutdown: shutdown.isShutdown,
+      shutdownMessage: shutdown.message,
+      registrationStopped: regState.isStopped,
+      registrationMessage: regState.message,
+      portalNotice: notice
+    });
+  }
+
+  if (session.user_type === 'operator') {
+    await ensureOperatorsTable(env);
+    const operator = await env.DB.prepare('SELECT id, name, username, is_active, created_at FROM operators WHERE id = ?')
+      .bind(session.user_id).first();
+    if (!operator || operator.is_active === 0) {
+      return jsonResponse({ loggedIn: false });
+    }
+    return jsonResponse({
+      loggedIn: true,
+      userType: 'operator',
+      operator,
       portalShutdown: shutdown.isShutdown,
       shutdownMessage: shutdown.message,
       registrationStopped: regState.isStopped,

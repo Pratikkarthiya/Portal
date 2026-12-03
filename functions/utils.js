@@ -42,6 +42,20 @@ export function escapeTgHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
+export async function ensureOperatorsTable(env) {
+  if (!env?.DB) return;
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS operators (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      username TEXT UNIQUE NOT NULL,
+      password TEXT NOT NULL,
+      is_active INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+}
+
 export async function getPortalShutdownState(env) {
   const defaultMsg = 'Portal is temporarily closed by Admin. Work is paused—please check back later.';
   try {

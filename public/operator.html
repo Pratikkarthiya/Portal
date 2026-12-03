@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Operator Console — KP Cyber</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="mesh-bg-overlay"></div>
+
+  <nav class="navbar">
+    <a class="logo" href="/operator">
+      <div class="logo-icon" style="background: var(--accent-purple-gradient);">👷</div>
+      <span>Operator Console</span>
+    </a>
+    <div class="nav-links" style="display:flex;align-items:center;gap:0.5rem;">
+      <span id="operatorNameBadge" style="font-size:0.82rem;font-weight:700;color:var(--text-main);padding:0.35rem 0.75rem;background:rgba(255,255,255,0.55);border:1px solid var(--glass-border);border-radius:999px;">Operator</span>
+      <button class="btn btn-sm" id="opLiveSyncPill" onclick="loadOperatorApps(true)" style="background:rgba(52,199,89,0.12);color:#15803d;border:1px solid rgba(52,199,89,0.28);font-weight:700;font-size:0.78rem;" title="Auto-syncing every 8s (click to sync now)">🟢 Live</button>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="admin-layout">
+    <div class="stats-grid" style="margin-bottom:1.5rem;">
+      <div class="stat-card" onclick="setOpFilter('all')" style="cursor:pointer;">
+        <div class="stat-num" id="opStatTotal">0</div>
+        <div class="stat-label">Total Applications</div>
+      </div>
+      <div class="stat-card" onclick="setOpFilter('pending')" style="cursor:pointer;">
+        <div class="stat-num" id="opStatPending" style="color:var(--accent-orange);">0</div>
+        <div class="stat-label">Pending Review</div>
+      </div>
+      <div class="stat-card" onclick="setOpFilter('approved')" style="cursor:pointer;">
+        <div class="stat-num" id="opStatApproved" style="color:var(--accent-green);">0</div>
+        <div class="stat-label">Approved</div>
+      </div>
+      <div class="stat-card" onclick="setOpFilter('correction')" style="cursor:pointer;">
+        <div class="stat-num" id="opStatCorrection" style="color:#b45309;">0</div>
+        <div class="stat-label">Correction</div>
+      </div>
+      <div class="stat-card" onclick="setOpFilter('rejected')" style="cursor:pointer;">
+        <div class="stat-num" id="opStatRejected" style="color:var(--accent-red);">0</div>
+        <div class="stat-label">Rejected</div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="section-header-card">
+        <div>
+          <h3><span>📋</span> Applications Queue (View &amp; Approve / Reject Only)</h3>
+          <p>Review applicant details, upload completion result, or send for correction/rejection.</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="opSearchInput" placeholder="Search App # or Candidate..." oninput="renderOperatorTable()" style="padding:0.45rem 0.85rem;border-radius:10px;border:1px solid var(--glass-border);background:rgba(255,255,255,0.75);font-size:0.85rem;min-width:210px;">
+          <select id="opStatusFilter" onchange="renderOperatorTable()" style="padding:0.45rem 0.75rem;border-radius:10px;border:1px solid var(--glass-border);background:rgba(255,255,255,0.75);font-size:0.85rem;font-weight:600;">
+            <option value="all">All Status</option>
+            <option value="pending">⏳ Pending</option>
+            <option value="approved">✅ Approved</option>
+            <option value="correction">⚠️ Correction</option>
+            <option value="rejected">❌ Rejected</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-scroll-container">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Candidate</th>
+              <th>App Number</th>
+              <th>DOB</th>
+              <th>Password</th>
+              <th>Photo</th>
+              <th>Status</th>
+              <th>Remarks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="opAppsBody">
+            <tr><td colspan="9" class="empty-state">Loading applications...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Modal -->
+  <div class="modal-overlay" id="opReviewModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="opReviewTitle">Review Application</h3>
+        <button class="modal-close" onclick="closeOpModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="opReviewAppId">
+        <input type="hidden" id="opReviewStatus">
+        <div class="form-group">
+          <label>Application Number</label>
+          <input type="text" id="opReviewAppNum" readonly style="background:rgba(0,0,0,0.04);">
+        </div>
+        <div class="form-group" id="opResultUploadGroup" style="display:none;">
+          <label>Completion Result / Certificate Photo (Optional)</label>
+          <input type="file" id="opResultFile" accept="image/*">
+        </div>
+        <div class="form-group">
+          <label>Remarks (Optional for Approve, Recommended for Correction/Reject)</label>
+          <textarea id="opReviewRemarks" rows="3" placeholder="Enter remarks for candidate..."></textarea>
+        </div>
+        <button class="btn btn-primary" id="opReviewSubmitBtn" onclick="submitOpReview()" style="width:100%;justify-content:center;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Preview Modal -->
+  <div class="modal-overlay" id="opImageModal">
+    <div class="modal" style="max-width:520px;text-align:center;">
+      <div class="modal-header">
+        <h3 id="opImageTitle">Photo Preview</h3>
+        <button class="modal-close" onclick="document.getElementById('opImageModal').classList.remove('show')">✕</button>
+      </div>
+      <div class="modal-body">
+        <img id="opImageEl" src="" alt="Preview" style="max-width:100%;max-height:70vh;border-radius:12px;">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allOpApps = [];
+    let lastSig = '';
+
+    fetch('/api/auth/me').then(r => r.json()).then(data => {
+      if (!data.loggedIn || !['operator', 'admin'].includes(data.userType)) {
+        window.location.href = '/admin/login';
+        return;
+      }
+      if (data.operator && data.operator.name) {
+        document.getElementById('operatorNameBadge').textContent = '👷 ' + data.operator.name;
+      } else if (data.userType === 'admin') {
+        document.getElementById('operatorNameBadge').textContent = '🛡️ Admin View';
+      }
+      loadOperatorApps(true);
+      setInterval(() => {
+        if (!document.hidden) loadOperatorApps(false);
+      }, 8000);
+    });
+
+    async function loadOperatorApps(force = false) {
+      const pill = document.getElementById('opLiveSyncPill');
+      if (pill && force) pill.textContent = '🔄 Syncing...';
+      try {
+        const res = await fetch('/api/admin/applications');
+        if (res.status === 401) {
+          window.location.href = '/admin/login';
+          return;
+        }
+        const data = await res.json();
+        const apps = data.applications || [];
+        const sig = apps.map(a => `${a.id}:${a.status}:${a.reviewed_at || ''}:${a.admin_remarks || ''}`).join('|');
+        if (force || sig !== lastSig) {
+          lastSig = sig;
+          allOpApps = apps;
+          updateOpStats();
+          renderOperatorTable();
+        }
+        if (pill) {
+          const nowStr = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          pill.textContent = '🟢 Live';
+          pill.title = `Last synced: ${nowStr}`;
+        }
+      } catch (e) {
+        if (pill) pill.textContent = '🟡 Retry';
+      }
+    }
+
+    function updateOpStats() {
+      document.getElementById('opStatTotal').textContent = allOpApps.length;
+      document.getElementById('opStatPending').textContent = allOpApps.filter(a => a.status === 'pending').length;
+      document.getElementById('opStatApproved').textContent = allOpApps.filter(a => a.status === 'approved').length;
+      document.getElementById('opStatCorrection').textContent = allOpApps.filter(a => a.status === 'correction').length;
+      document.getElementById('opStatRejected').textContent = allOpApps.filter(a => a.status === 'rejected').length;
+    }
+
+    function setOpFilter(status) {
+      document.getElementById('opStatusFilter').value = status;
+      renderOperatorTable();
+    }
+
+    function esc(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderOperatorTable() {
+      const q = (document.getElementById('opSearchInput').value || '').trim().toLowerCase();
+      const st = document.getElementById('opStatusFilter').value;
+      const filtered = allOpApps.filter(a => {
+        if (st !== 'all' && a.status !== st) return false;
+        if (!q) return true;
+        return String(a.application_number || '').toLowerCase().includes(q) ||
+               String(a.user_name || '').toLowerCase().includes(q);
+      });
+
+      const tbody = document.getElementById('opAppsBody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No applications match your filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((a, idx) => {
+        const badgeCls = a.status === 'approved' ? 'badge-approved'
+          : (a.status === 'rejected' ? 'badge-rejected'
+          : (a.status === 'correction' ? 'badge-correction' : 'badge-pending'));
+        const photoBtn = a.photo_url
+          ? `<button class="view-btn" onclick="previewImg('${esc(a.photo_url)}', 'Applicant Photo #${esc(a.application_number)}')">🖼️ View</button>`
+          : '<span style="color:var(--text-secondary);font-size:0.8rem;">None</span>';
+        const resultBtn = a.result_photo_url
+          ? ` <button class="view-btn" style="background:rgba(52,199,89,0.16);color:#15803d;" onclick="previewImg('${esc(a.result_photo_url)}', 'Result #${esc(a.application_number)}')">📄 Result</button>`
+          : '';
+
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${esc(a.user_name || 'Candidate')}</strong></td>
+            <td><code>${esc(a.application_number)}</code></td>
+            <td>${esc(a.date_of_birth)}</td>
+            <td><code>${esc(a.app_password)}</code></td>
+            <td>${photoBtn}${resultBtn}</td>
+            <td><span class="badge ${badgeCls}">${esc(a.status)}</span></td>
+            <td style="max-width:180px;font-size:0.82rem;">${esc(a.admin_remarks || '—')}</td>
+            <td>
+              <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+                <button class="view-btn" style="background:rgba(52,199,89,0.18);color:#15803d;font-weight:700;" onclick="openOpReview(${a.id}, 'approved')">✅ Approve</button>
+                <button class="view-btn" style="background:rgba(255,149,0,0.18);color:#b45309;font-weight:700;" onclick="openOpReview(${a.id}, 'correction')">⚠️ Correction</button>
+                <button class="view-btn" style="background:rgba(255,59,48,0.16);color:#c81e1e;font-weight:700;" onclick="openOpReview(${a.id}, 'rejected')">❌ Reject</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function previewImg(url, title) {
+      document.getElementById('opImageTitle').textContent = title;
+      document.getElementById('opImageEl').src = url;
+      document.getElementById('opImageModal').classList.add('show');
+    }
+
+    function openOpReview(appId, status) {
+      const app = allOpApps.find(x => x.id === appId);
+      if (!app) return;
+      document.getElementById('opReviewAppId').value = appId;
+      document.getElementById('opReviewStatus').value = status;
+      document.getElementById('opReviewAppNum').value = app.application_number || '';
+      document.getElementById('opReviewRemarks').value = app.admin_remarks || '';
+      document.getElementById('opResultFile').value = '';
+
+      const titleMap = {
+        approved: '✅ Approve Application',
+        correction: '⚠️ Send for Correction',
+        rejected: '❌ Reject Application'
+      };
+      document.getElementById('opReviewTitle').textContent = titleMap[status] || 'Review Application';
+      document.getElementById('opResultUploadGroup').style.display = status === 'approved' ? 'block' : 'none';
+      document.getElementById('opReviewModal').classList.add('show');
+    }
+
+    function closeOpModal() {
+      document.getElementById('opReviewModal').classList.remove('show');
+    }
+
+    function fileToCompressedDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function submitOpReview() {
+      const appId = document.getElementById('opReviewAppId').value;
+      const status = document.getElementById('opReviewStatus').value;
+      const remarks = document.getElementById('opReviewRemarks').value.trim();
+      const fileInput = document.getElementById('opResultFile');
+      const btn = document.getElementById('opReviewSubmitBtn');
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const payload = { status, remarks };
+        if (status === 'approved' && fileInput.files && fileInput.files[0]) {
+          payload.resultPhotoUrl = await fileToCompressedDataUrl(fileInput.files[0]);
+        }
+
+        const res = await fetch(`/api/admin/applications/${appId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          closeOpModal();
+          await loadOperatorApps(true);
+        } else {
+          alert(data.error || 'Failed to update application');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Confirm';
+      }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/admin/login';
+    }
+  </script>
+</body>
+</html>

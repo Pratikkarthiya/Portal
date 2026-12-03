@@ -2,9 +2,10 @@ import { getSession, jsonResponse, sendTelegramToChat, escapeTgHtml } from '../.
 
 export async function onRequestPut({ request, params, env }) {
   const session = await getSession(request, env);
-  if (!session || session.user_type !== 'admin') {
-    return jsonResponse({ error: 'Admin access required' }, 401);
+  if (!session || !['admin', 'operator'].includes(session.user_type)) {
+    return jsonResponse({ error: 'Admin or Operator access required' }, 401);
   }
+  const isOperator = session.user_type === 'operator';
 
   const appId = params.appId;
   const existing = await env.DB.prepare(
@@ -19,21 +20,21 @@ export async function onRequestPut({ request, params, env }) {
 
   const newStatus = body.status !== undefined ? body.status : existing.status;
   const newRemarks = body.remarks !== undefined ? body.remarks : (existing.admin_remarks || '');
-  const newAppNum = body.applicationNumber !== undefined ? String(body.applicationNumber).trim() : existing.application_number;
-  const newDob = body.dateOfBirth !== undefined ? String(body.dateOfBirth).trim() : existing.date_of_birth;
-  const newPass = body.appPassword !== undefined ? String(body.appPassword).trim() : existing.app_password;
+  const newAppNum = (!isOperator && body.applicationNumber !== undefined) ? String(body.applicationNumber).trim() : existing.application_number;
+  const newDob = (!isOperator && body.dateOfBirth !== undefined) ? String(body.dateOfBirth).trim() : existing.date_of_birth;
+  const newPass = (!isOperator && body.appPassword !== undefined) ? String(body.appPassword).trim() : existing.app_password;
   const newResultPhotoUrl = body.resultPhotoUrl !== undefined ? body.resultPhotoUrl : existing.result_photo_url;
 
-  const newPaymentStatus = body.paymentStatus === 'paid' || body.paymentStatus === 'unpaid'
+  const newPaymentStatus = (!isOperator && (body.paymentStatus === 'paid' || body.paymentStatus === 'unpaid'))
     ? body.paymentStatus
     : existing.payment_status;
 
-  let newPaymentId = body.paymentId !== undefined ? String(body.paymentId).trim() : (existing.payment_id || '');
-  let newPaymentAmount = body.paymentAmount !== undefined ? Number(body.paymentAmount) : Number(existing.payment_amount || 0);
-  let newPaymentMethod = body.paymentMethod !== undefined ? String(body.paymentMethod).trim() : (existing.payment_method || 'NONE');
+  let newPaymentId = (!isOperator && body.paymentId !== undefined) ? String(body.paymentId).trim() : (existing.payment_id || '');
+  let newPaymentAmount = (!isOperator && body.paymentAmount !== undefined) ? Number(body.paymentAmount) : Number(existing.payment_amount || 0);
+  let newPaymentMethod = (!isOperator && body.paymentMethod !== undefined) ? String(body.paymentMethod).trim() : (existing.payment_method || 'NONE');
   let newPaidAt = existing.paid_at || null;
 
-  if (body.paymentStatus === 'paid') {
+  if (!isOperator && body.paymentStatus === 'paid') {
     if (!newPaymentId || newPaymentId === 'PENDING_BATCH_OF_5') {
       newPaymentId = 'ADMIN-PAID';
     }
@@ -47,7 +48,7 @@ export async function onRequestPut({ request, params, env }) {
     if (!newPaidAt) {
       newPaidAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
     }
-  } else if (body.paymentStatus === 'unpaid') {
+  } else if (!isOperator && body.paymentStatus === 'unpaid') {
     if (body.paymentId === undefined && (newPaymentId === 'ADMIN-PAID' || !newPaymentId)) {
       newPaymentId = 'PENDING_BATCH_OF_5';
     }

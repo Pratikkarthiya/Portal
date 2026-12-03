@@ -23,6 +23,7 @@
           <button class="btn btn-sm" id="portalShutdownBtn" onclick="closeAdminMenu(); togglePortalShutdown()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Stop or resume all user work">🟢 Portal Online (Shutdown)</button>
           <button class="btn btn-sm" id="registrationToggleBtn" onclick="closeAdminMenu(); toggleRegistrationStatus()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Open or stop new user self-registration">🟢 Registration Open</button>
           <button class="btn btn-primary btn-sm" onclick="closeAdminMenu(); openCreateUserModal()" style="width:100%;justify-content:flex-start;border-radius:10px;">➕ Provision User ID</button>
+          <button class="btn btn-sm" onclick="closeAdminMenu(); openOperatorsModal()" style="width:100%;justify-content:flex-start;background:rgba(88,86,214,0.14);color:#5856d6;border:1px solid rgba(88,86,214,0.28);font-weight:700;border-radius:10px;" title="Create Operator IDs (view &amp; approve/reject applications only)">👷 Operator IDs</button>
           <div style="height:1px;background:rgba(0,0,0,0.08);margin:0.15rem 0;"></div>
           <button class="btn-logout" onclick="closeAdminMenu(); logout()" style="width:100%;justify-content:center;border-radius:10px;">Sign Out</button>
         </div>
@@ -659,6 +660,40 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Operator IDs Modal (View & Approve/Reject Applications Only) -->
+  <div class="modal-overlay" id="operatorsModal">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <h3>👷 Operator IDs (Application Review Only)</h3>
+        <button class="modal-close" onclick="closeOperatorsModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
+          Operators log in at <code>/admin/login</code> and can <strong>only view, approve, reject, or request correction</strong> on applications. They cannot see wallet balances, payments, users, or admin settings.
+        </p>
+        <form onsubmit="createOperator(event)" style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;margin-bottom:1rem;background:rgba(88,86,214,0.06);padding:0.85rem;border-radius:12px;border:1px solid rgba(88,86,214,0.18);">
+          <div class="form-group" style="margin:0;">
+            <label>Operator Name</label>
+            <input type="text" id="opCreateName" required placeholder="e.g. Rahul Staff">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Username</label>
+            <input type="text" id="opCreateUsername" required placeholder="e.g. operator1">
+          </div>
+          <div class="form-group" style="margin:0;grid-column:span 2;">
+            <label>Password (min 4 chars)</label>
+            <input type="password" id="opCreatePassword" required minlength="4" placeholder="Enter password">
+          </div>
+          <button type="submit" class="btn btn-primary" id="opCreateBtn" style="grid-column:span 2;justify-content:center;">➕ Create Operator ID</button>
+        </form>
+
+        <div id="operatorsListWrap" style="max-height:240px;overflow-y:auto;">
+          <div style="text-align:center;color:var(--text-secondary);padding:1rem;">Loading operators...</div>
+        </div>
       </div>
     </div>
   </div>
@@ -1404,6 +1439,88 @@
       const btn = document.getElementById('adminMenuBtn');
       if (panel) panel.style.display = 'none';
       if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function openOperatorsModal() {
+      document.getElementById('operatorsModal').classList.add('show');
+      loadOperators();
+    }
+
+    function closeOperatorsModal() {
+      document.getElementById('operatorsModal').classList.remove('show');
+    }
+
+    async function loadOperators() {
+      const wrap = document.getElementById('operatorsListWrap');
+      try {
+        const res = await fetch('/api/admin/operators');
+        const data = await res.json();
+        const ops = data.operators || [];
+        if (!ops.length) {
+          wrap.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:1rem;">No operator IDs created yet.</div>';
+          return;
+        }
+        wrap.innerHTML = `
+          <table style="width:100%;font-size:0.85rem;">
+            <thead><tr><th>Name</th><th>Username</th><th>Created</th><th>Action</th></tr></thead>
+            <tbody>
+              ${ops.map(o => `
+                <tr>
+                  <td><strong>${String(o.name || '').replace(/</g, '&lt;')}</strong></td>
+                  <td><code>${String(o.username || '').replace(/</g, '&lt;')}</code></td>
+                  <td>${(o.created_at || '').slice(0, 10)}</td>
+                  <td><button class="view-btn" style="background:rgba(255,59,48,0.14);color:#c81e1e;" onclick="deleteOperator(${o.id})">🗑️ Delete</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (e) {
+        wrap.innerHTML = '<div style="color:#c81e1e;padding:0.75rem;">Failed to load operators.</div>';
+      }
+    }
+
+    async function createOperator(e) {
+      e.preventDefault();
+      const btn = document.getElementById('opCreateBtn');
+      const name = document.getElementById('opCreateName').value.trim();
+      const username = document.getElementById('opCreateUsername').value.trim();
+      const password = document.getElementById('opCreatePassword').value;
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+      try {
+        const res = await fetch('/api/admin/operators', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, username, password })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          document.getElementById('opCreateName').value = '';
+          document.getElementById('opCreateUsername').value = '';
+          document.getElementById('opCreatePassword').value = '';
+          alert(data.message);
+          loadOperators();
+        } else {
+          alert(data.error || 'Failed to create operator.');
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '➕ Create Operator ID';
+      }
+    }
+
+    async function deleteOperator(id) {
+      if (!confirm('Delete this Operator ID? They will be logged out immediately.')) return;
+      const res = await fetch(`/api/admin/operators/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        loadOperators();
+      } else {
+        alert(data.error || 'Failed to delete operator.');
+      }
     }
 
     document.addEventListener('click', (e) => {

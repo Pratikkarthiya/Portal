@@ -26,6 +26,13 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function requireAdminOrOperator(req, res, next) {
+  if (!req.session.adminId && !req.session.operatorId) {
+    return res.status(401).json({ error: 'Admin or Operator access required' });
+  }
+  next();
+}
+
 // Admin creates new user account with customized Application Fee
 router.post('/users', requireAdmin, (req, res) => {
   const { name, email, password, applicationFee, llPdfFee, paymentMode, telegramChatId } = req.body;
@@ -226,7 +233,8 @@ router.post('/applications/clear-utr', requireAdmin, (req, res) => {
 });
 
 // Get all applications across all users with user name and email (lightweight URLs)
-router.get('/applications', requireAdmin, (req, res) => {
+router.get('/applications', requireAdminOrOperator, (req, res) => {
+  const isOperator = !req.session.adminId && !!req.session.operatorId;
   const rawApps = queryAll(`
     SELECT a.id, a.user_id, a.application_number, a.date_of_birth, a.app_password,
            a.payment_status, a.payment_id, a.payment_amount, a.payment_method, a.paid_at,
@@ -240,12 +248,21 @@ router.get('/applications', requireAdmin, (req, res) => {
     ORDER BY a.submitted_at DESC
   `);
 
-  const applications = (rawApps || []).map(a => ({
-    ...a,
-    photo_url: a.has_photo ? `/api/media/${a.id}/photo` : '',
-    payment_screenshot_url: a.has_receipt ? `/api/media/${a.id}/receipt` : '',
-    result_photo_url: a.has_result ? `/api/media/${a.id}/result` : ''
-  }));
+  const applications = (rawApps || []).map(a => {
+    const base = {
+      ...a,
+      photo_url: a.has_photo ? `/api/media/${a.id}/photo` : '',
+      payment_screenshot_url: (!isOperator && a.has_receipt) ? `/api/media/${a.id}/receipt` : '',
+      result_photo_url: a.has_result ? `/api/media/${a.id}/result` : ''
+    };
+    if (isOperator) {
+      delete base.payment_id;
+      delete base.payment_amount;
+      delete base.payment_method;
+      delete base.application_fee;
+    }
+    return base;
+  });
 
   res.json({ applications });
 });
@@ -278,7 +295,8 @@ router.get('/users/:userId/applications', requireAdmin, (req, res) => {
 });
 
 // Review or edit application (approve, reject, request correction, direct edit details)
-router.put('/applications/:appId', requireAdmin, (req, res) => {
+router.put('/applications/:appId', requireAdminOrOperator, (req, res) => {
+  const isOperator = !req.session.adminId && !!req.session.operatorId;
   const appId = Number(req.params.appId);
   const existing = queryOne('SELECT * FROM applications WHERE id = ?', [appId]);
   if (!existing) {
@@ -289,18 +307,18 @@ router.put('/applications/:appId', requireAdmin, (req, res) => {
 
   const newStatus = status !== undefined ? status : existing.status;
   const newRemarks = remarks !== undefined ? remarks : (existing.admin_remarks || '');
-  const newAppNum = applicationNumber !== undefined ? String(applicationNumber).trim() : existing.application_number;
-  const newDob = dateOfBirth !== undefined ? String(dateOfBirth).trim() : existing.date_of_birth;
-  const newPass = appPassword !== undefined ? String(appPassword).trim() : existing.app_password;
+  const newAppNum = (!isOperator && applicationNumber !== undefined) ? String(applicationNumber).trim() : existing.application_number;
+  const newDob = (!isOperator && dateOfBirth !== undefined) ? String(dateOfBirth).trim() : existing.date_of_birth;
+  const newPass = (!isOperator && appPassword !== undefined) ? String(appPassword).trim() : existing.app_password;
   const newResultPhotoUrl = resultPhotoUrl !== undefined ? resultPhotoUrl : (existing.result_photo_url || '');
 
-  const newPaymentStatus = (paymentStatus === 'paid' || paymentStatus === 'unpaid') ? paymentStatus : existing.payment_status;
-  let newPaymentId = paymentId !== undefined ? String(paymentId).trim() : (existing.payment_id || '');
-  let newPaymentAmount = paymentAmount !== undefined ? Number(paymentAmount) : Number(existing.payment_amount || 0);
-  let newPaymentMethod = paymentMethod !== undefined ? String(paymentMethod).trim() : (existing.payment_method || 'NONE');
+  const newPaymentStatus = (!isOperator && (paymentStatus === 'paid' || paymentStatus === 'unpaid')) ? paymentStatus : existing.payment_status;
+  let newPaymentId = (!isOperator && paymentId !== undefined) ? String(paymentId).trim() : (existing.payment_id || '');
+  let newPaymentAmount = (!isOperator && paymentAmount !== undefined) ? Number(paymentAmount) : Number(existing.payment_amount || 0);
+  let newPaymentMethod = (!isOperator && paymentMethod !== undefined) ? String(paymentMethod).trim() : (existing.payment_method || 'NONE');
   let newPaidAt = existing.paid_at || null;
 
-  if (paymentStatus === 'paid') {
+  if (!isOperator && paymentStatus === 'paid') {
     if (!newPaymentId || newPaymentId === 'PENDING_BATCH_OF_5') {
       newPaymentId = 'ADMIN-PAID';
     }
@@ -314,7 +332,7 @@ router.put('/applications/:appId', requireAdmin, (req, res) => {
     if (!newPaidAt) {
       newPaidAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
     }
-  } else if (paymentStatus === 'unpaid') {
+  } else if (!isOperator && paymentStatus === 'unpaid') {
     if (paymentId === undefined && (newPaymentId === 'ADMIN-PAID' || !newPaymentId)) {
       newPaymentId = 'PENDING_BATCH_OF_5';
     }
@@ -698,6 +716,51 @@ router.get('/stats', requireAdmin, (req, res) => {
     rejected: rejected ? rejected.c : 0,
     totalRevenue: revenue && revenue.total ? revenue.total : 0
   });
+});
+
+// Operator IDs management (view & approve/reject applications only)
+router.get('/operators', requireAdmin, (req, res) => {
+  const operators = queryAll('SELECT id, name, username, is_active, created_at FROM operators ORDER BY id DESC');
+  res.json({ success: true, operators: operators || [] });
+});
+
+router.post('/operators', requireAdmin, (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+
+  if (!name || !username || !password) {
+    return res.status(400).json({ error: 'Name, username, and password are required.' });
+  }
+  if (username.toLowerCase() === 'pratik' || username.toLowerCase() === 'admin') {
+    return res.status(400).json({ error: 'Reserved username. Choose another operator username.' });
+  }
+  if (password.length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+  }
+
+  const existing = queryOne('SELECT id FROM operators WHERE LOWER(username) = LOWER(?)', [username]);
+  if (existing) {
+    return res.status(409).json({ error: 'Operator username already exists.' });
+  }
+
+  const hash = bcrypt.hashSync(password, 10);
+  const operatorId = runSql(
+    'INSERT INTO operators (name, username, password, is_active) VALUES (?, ?, ?, 1)',
+    [name, username, hash]
+  );
+
+  res.json({
+    success: true,
+    operatorId,
+    message: `Operator "${username}" created! They can log in at /admin/login.`
+  });
+});
+
+router.delete('/operators/:id', requireAdmin, (req, res) => {
+  const opId = Number(req.params.id);
+  runSql('DELETE FROM operators WHERE id = ?', [opId]);
+  res.json({ success: true, message: 'Operator ID deleted.' });
 });
 
 module.exports = router;

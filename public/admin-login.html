@@ -44,6 +44,7 @@
   <script>
     fetch('/api/auth/me').then(r => r.json()).then(data => {
       if (data.loggedIn && data.userType === 'admin') window.location.href = '/admin';
+      if (data.loggedIn && data.userType === 'operator') window.location.href = '/operator';
     });
 
     document.getElementById('adminLoginForm').addEventListener('submit', async e => {
@@ -56,7 +57,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        window.location.href = '/admin';
+        window.location.href = data.redirectTo || '/admin';
       } else {
         const el = document.getElementById('alertError');
         el.textContent = data.error;

@@ -117,7 +117,7 @@ router.post('/login', (req, res) => {
   res.json({ success: true, message: 'Login successful' });
 });
 
-// Admin Login
+// Admin or Operator Login
 router.post('/admin/login', (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) {
@@ -125,13 +125,20 @@ router.post('/admin/login', (req, res) => {
   }
 
   const admin = queryOne('SELECT * FROM admins WHERE username = ?', [username]);
-  if (!admin || !bcrypt.compareSync(password, admin.password)) {
-    return res.status(401).json({ error: 'Invalid credentials' });
+  if (admin && bcrypt.compareSync(password, admin.password)) {
+    req.session.adminId = admin.id;
+    req.session.userType = 'admin';
+    return res.json({ success: true, userType: 'admin', redirectTo: '/admin', message: 'Admin login successful' });
   }
 
-  req.session.adminId = admin.id;
-  req.session.userType = 'admin';
-  res.json({ success: true, message: 'Admin login successful' });
+  const operator = queryOne('SELECT * FROM operators WHERE LOWER(username) = LOWER(?) AND is_active = 1', [String(username).trim()]);
+  if (operator && (operator.password === password || bcrypt.compareSync(password, operator.password))) {
+    req.session.operatorId = operator.id;
+    req.session.userType = 'operator';
+    return res.json({ success: true, userType: 'operator', redirectTo: '/operator', message: `Welcome, ${operator.name}!` });
+  }
+
+  return res.status(401).json({ error: 'Invalid credentials' });
 });
 
 // Logout
@@ -151,6 +158,12 @@ router.get('/me', (req, res) => {
   }
   if (req.session.adminId) {
     return res.json({ loggedIn: true, userType: 'admin', portalShutdown: shutdown.isShutdown, shutdownMessage: shutdown.message, registrationStopped: regState.isStopped, registrationMessage: regState.message, portalNotice: notice });
+  }
+  if (req.session.operatorId) {
+    const operator = queryOne('SELECT id, name, username, is_active, created_at FROM operators WHERE id = ?', [req.session.operatorId]);
+    if (operator && operator.is_active !== 0) {
+      return res.json({ loggedIn: true, userType: 'operator', operator, portalShutdown: shutdown.isShutdown, shutdownMessage: shutdown.message, registrationStopped: regState.isStopped, registrationMessage: regState.message, portalNotice: notice });
+    }
   }
   res.json({ loggedIn: false, portalShutdown: shutdown.isShutdown, shutdownMessage: shutdown.message, registrationStopped: regState.isStopped, registrationMessage: regState.message, portalNotice: notice });
 });
