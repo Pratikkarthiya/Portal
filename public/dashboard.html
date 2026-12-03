@@ -15,20 +15,22 @@
       margin-bottom: 1.25rem;
     }
     .kp-card {
-      background: var(--glass-bg-card);
+      background: rgba(255, 255, 255, 0.84);
       backdrop-filter: var(--ios-blur);
       -webkit-backdrop-filter: var(--ios-blur);
       border: 1px solid var(--glass-border);
       border-radius: var(--radius-ios-md);
-      padding: 1.25rem 1.35rem;
-      box-shadow: var(--glass-shadow);
+      padding: 1.3rem 1.4rem;
+      box-shadow: var(--glass-shadow), var(--glass-inner-shadow);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      animation: riseReveal 0.48s var(--spring-ease) both;
+      transition: transform 0.3s var(--spring-ease), box-shadow 0.3s var(--spring-ease), background 0.25s ease;
     }
     .kp-card:hover {
-      transform: translateY(-2px);
+      transform: translateY(-4px);
+      background: rgba(255, 255, 255, 0.94);
       box-shadow: var(--glass-shadow-lg);
     }
     .kp-card-wallet {
@@ -2282,5 +2284,6 @@
       window.location.href = '/';
     }
   </script>
+  <script src="/ui-fx.js"></script>
 </body>
 </html>

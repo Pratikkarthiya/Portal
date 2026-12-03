@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Application Review Portal</title>
+  <title>KP Cyber — Automated Application &amp; LL PDF Portal</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -11,31 +11,54 @@
 
   <nav class="navbar">
     <a class="logo" href="/">
-      <div class="logo-icon"></div>
-      <span>Portal Flow</span>
+      <div class="logo-icon">⚡</div>
+      <span>KP Cyber Portal</span>
     </a>
     <div class="nav-links" id="navLinks">
-      <a href="/login" class="btn-primary">User Login</a>
-      <a href="/admin/login">Admin Console</a>
+      <a href="/login">User Login</a>
+      <a href="/register" class="btn-primary">Create Account</a>
+      <a href="/admin/login">Staff / Admin</a>
     </div>
   </nav>
 
   <section class="hero">
-    <div class="hero-pill">✨ Next-Gen Application Portal</div>
-    <h1>Effortless Submissions.<br>Crystal Clear Reviews.</h1>
-    <p>Seamlessly submit your verification credentials and photos with an ultra-smooth iOS liquid glass interface.</p>
+    <div class="hero-pill">✨ Automated Wallet, FamApp UPI &amp; Instant LL PDF</div>
+    <h1>Fast Applications.<br>Zero-Friction Approvals.</h1>
+    <p>Submit candidate verifications, pay securely with your Wallet or UPI UTR, request instant LL PDFs, and receive live Telegram updates.</p>
     <div class="cta-buttons">
-      <a href="/login" class="btn btn-primary">📱 User Login</a>
-      <a href="/admin/login" class="btn btn-outline">⚙️ Admin Console</a>
+      <a href="/login" class="btn btn-primary">📱 Candidate Sign In</a>
+      <a href="/register" class="btn btn-outline">✉️ Register with Gmail</a>
+      <a href="/admin/login" class="btn btn-outline">⚙️ Admin / Operator</a>
     </div>
   </section>
 
+  <section class="hero-features">
+    <div class="hero-feature-card">
+      <div class="hero-feature-icon">💳</div>
+      <h3>Instant Wallet &amp; UPI Verify</h3>
+      <p>Top up once or pay per application via UPI QR with automated bank UTR verification and instant wallet refunds on rejection.</p>
+    </div>
+    <div class="hero-feature-card">
+      <div class="hero-feature-icon">📄</div>
+      <h3>Automated LL PDF Delivery</h3>
+      <p>Request Learner's Licence PDFs directly from your dashboard and receive completed documents straight on Telegram.</p>
+    </div>
+    <div class="hero-feature-card">
+      <div class="hero-feature-icon">🔄</div>
+      <h3>Live Status &amp; Operator Review</h3>
+      <p>Real-time dashboard sync tracks Pending, Processing, Correction, and Approved states with zero page reloads.</p>
+    </div>
+  </section>
+
+  <script src="/ui-fx.js"></script>
   <script>
     fetch('/api/auth/me').then(r => r.json()).then(data => {
       if (data.loggedIn && data.userType === 'user') {
         window.location.href = '/dashboard';
       } else if (data.loggedIn && data.userType === 'admin') {
         window.location.href = '/admin';
+      } else if (data.loggedIn && data.userType === 'operator') {
+        window.location.href = '/operator';
       }
     });
   </script>

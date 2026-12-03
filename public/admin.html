@@ -3236,11 +3236,15 @@
     document.getElementById('telegramSettingsModalOverlay').addEventListener('click', e => {
       if (e.target === e.currentTarget) closeTelegramSettingsModal();
     });
+    document.getElementById('operatorsModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeOperatorsModal();
+    });
 
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
       window.location.href = '/admin/login';
     }
   </script>
+  <script src="/ui-fx.js"></script>
 </body>
 </html>
