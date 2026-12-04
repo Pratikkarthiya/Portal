@@ -1,6 +1,6 @@
-// Bridge between KP Cyber Admin Console and Extension background worker
+// Bridge between KP Cyber Admin/Operator Console and Universal Auto-Fill Extension
 
-window.postMessage({ type: 'KP_CYBER_EXT_READY', version: '1.0.0' }, window.location.origin);
+window.postMessage({ type: 'KP_CYBER_EXT_READY', version: '2.0.0' }, window.location.origin);
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.action === 'KP_CYBER_REFRESH_APPS') {
@@ -14,16 +14,15 @@ window.addEventListener('message', async (event) => {
   if (!msg || typeof msg !== 'object') return;
 
   if (msg.type === 'KP_CYBER_EXT_PING') {
-    window.postMessage({ type: 'KP_CYBER_EXT_READY', version: '1.0.0' }, window.location.origin);
+    window.postMessage({ type: 'KP_CYBER_EXT_READY', version: '2.0.0' }, window.location.origin);
     return;
   }
 
-  if (msg.type === 'KP_CYBER_AUTOFILL_EXAM_BOT' && msg.payload) {
+  if ((msg.type === 'KP_CYBER_AUTOFILL_EXAM_BOT' || msg.type === 'KP_CYBER_AUTOFILL_ANY_SITE') && msg.payload) {
     window.postMessage({ type: 'KP_CYBER_EXT_ACK', requestId: msg.requestId }, window.location.origin);
 
     const payload = { ...msg.payload };
 
-    // Fetch candidate photo using the active Admin session cookie
     if (payload.photoUrl && !payload.photoDataUrl) {
       try {
         const res = await fetch(payload.photoUrl, { credentials: 'include' });
@@ -37,7 +36,7 @@ window.addEventListener('message', async (event) => {
       }
     }
 
-    chrome.runtime.sendMessage({ action: 'SEND_TO_EXAM_BOT', payload }, (resp) => {
+    chrome.runtime.sendMessage({ action: 'SEND_TO_ANY_SITE', payload }, (resp) => {
       window.postMessage({
         type: 'KP_CYBER_EXT_RESULT',
         requestId: msg.requestId,

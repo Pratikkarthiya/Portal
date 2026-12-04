@@ -1,37 +1,39 @@
 {
   "manifest_version": 3,
-  "name": "KP Cyber → LL Exam Bot Auto-Fill",
-  "version": "1.0.0",
-  "description": "1-Click auto-fill candidate Application Number, DOB, Password, and Photo from KP Cyber Admin Console into kabirservices.online/exam-bot.",
+  "name": "KP Cyber — Universal Auto-Fill Extension",
+  "version": "2.0.0",
+  "description": "1-Click smart auto-fill of candidate Application Number, DOB, Password, and Photo from KP Cyber Admin/Operator Console into ANY website.",
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
-    "https://kabirservices.online/*",
-    "https://kpcyber.in/*",
-    "https://www.kpcyber.in/*",
-    "https://portal-2a3.pages.dev/*",
-    "https://*.portal-2a3.pages.dev/*",
-    "http://localhost/*",
-    "http://127.0.0.1/*"
+    "<all_urls>"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "KP Cyber Exam Bot Auto-Fill"
+    "default_title": "KP Cyber Universal Auto-Fill"
   },
   "content_scripts": [
     {
       "matches": [
         "https://kpcyber.in/admin*",
+        "https://kpcyber.in/operator*",
         "https://www.kpcyber.in/admin*",
+        "https://www.kpcyber.in/operator*",
         "https://portal-2a3.pages.dev/admin*",
+        "https://portal-2a3.pages.dev/operator*",
         "https://*.portal-2a3.pages.dev/admin*",
+        "https://*.portal-2a3.pages.dev/operator*",
         "http://localhost:3000/admin*",
-        "http://127.0.0.1:3000/admin*"
+        "http://localhost:3000/operator*",
+        "http://127.0.0.1:3000/admin*",
+        "http://127.0.0.1:3000/operator*"
       ],
       "js": ["content-admin.js"],
       "run_at": "document_idle"

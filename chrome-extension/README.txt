@@ -1,14 +1,21 @@
-KP Cyber -> LL Exam Bot Chrome Auto-Fill Extension
-===================================================
+KP Cyber — Universal Chrome Auto-Fill Extension (v2.0)
+=========================================================
 
-How to Install in Google Chrome (Takes 30 seconds):
+Works on ANY website form (Sarathi/Parivahan, Exam Bot, or any portal)!
+
+How to Install / Reload in Chrome:
 1. Open Google Chrome and go to: chrome://extensions
 2. Turn ON "Developer mode" (top-right toggle).
-3. Click "Load unpacked" (top-left button).
-4. Select this folder: E:\KP\chrome-extension
+3. Click "Load unpacked" and select folder: E:\KP\chrome-extension
+   (If already installed, click the Reload ↻ icon on the extension card.)
 
-How to Use:
-1. Log in normally to https://kabirservices.online/exam-bot in one Chrome tab.
-2. Log in to your KP Cyber Admin Console (kpcyber.in/admin or portal-2a3.pages.dev/admin) in another tab.
-3. Click "🚀 Exam Bot" on any candidate application (or click the extension icon in Chrome's toolbar).
-4. The extension will automatically fill Application Number, DOB (converted to DD-MM-YYYY), Password, and attach the candidate's Photo so you can crop & submit!
+Two Ways to Auto-Fill on ANY Website:
+Method A (From Extension Icon on Any Site):
+1. Open ANY website form in a Chrome tab.
+2. Click the "KP Cyber Universal Auto-Fill" extension icon in your toolbar.
+3. Click "⚡ Fill Page" on any candidate — it automatically detects & fills
+   Application Number, Date of Birth (DD-MM-YYYY or YYYY-MM-DD), Password, and Photo!
+
+Method B (From Admin / Operator Console):
+1. Open your target website in another Chrome tab (or set its URL in the popup).
+2. Click "🚀 Auto-Fill" in Admin/Operator Console — it switches to that tab and fills it automatically!

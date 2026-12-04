@@ -258,7 +258,7 @@
                 <button class="view-btn" style="background:rgba(52,199,89,0.18);color:#15803d;font-weight:700;" onclick="openOpReview(${a.id}, 'approved')">✅ Approve</button>
                 <button class="view-btn" style="background:rgba(0,113,227,0.15);color:#0071e3;font-weight:700;" onclick="openOpReview(${a.id}, 'processing')">🔄 Processing</button>
                 <button class="view-btn" style="background:rgba(255,149,0,0.18);color:#b45309;font-weight:700;" onclick="openOpReview(${a.id}, 'correction')">⚠️ Correction</button>
-                <button class="copy-all-btn" onclick="sendToExamBot(${a.id}, this)" style="background:rgba(26,107,58,0.12);color:#15803d;border-color:rgba(26,107,58,0.3);" title="Auto-fill on kabirservices.online/exam-bot">🚀 Exam Bot</button>
+                <button class="copy-all-btn" onclick="sendToExamBot(${a.id}, this)" style="background:rgba(26,107,58,0.12);color:#15803d;border-color:rgba(26,107,58,0.3);" title="Auto-fill on any open website">🚀 Auto-Fill</button>
                 <button class="copy-all-btn" onclick="copyAppDetails('${esc(a.application_number)}', '${esc(a.date_of_birth)}', '${esc(a.app_password)}', this)" title="Copy in 1-Line">📋 Copy 1-Line</button>
               </div>
             </td>
@@ -441,14 +441,14 @@
         delete pendingExamBotRequests[reqId];
         if (state && state.ack) {
           if (btnEl) {
-            btnEl.innerHTML = '✅ Sent to Exam Bot!';
+            btnEl.innerHTML = '✅ Sent / Queued!';
             setTimeout(() => { btnEl.innerHTML = origHtml; }, 2200);
           }
         } else {
           if (btnEl) btnEl.innerHTML = origHtml;
           copyToClipboard(`${app.application_number} ${formatDob(app.date_of_birth)} ${app.app_password}`);
           alert(
-            '⚡ To enable 1-Click Auto-Fill on kabirservices.online/exam-bot, load Chrome extension E:\\KP\\chrome-extension.\n\n' +
+            '⚡ To enable Universal 1-Click Auto-Fill on ANY website, load Chrome extension E:\\KP\\chrome-extension.\n\n' +
             '✅ Credentials copied to clipboard!'
           );
         }
