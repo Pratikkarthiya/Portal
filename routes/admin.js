@@ -717,7 +717,7 @@ router.post('/settings/notice', requireAdmin, (req, res) => {
   });
 });
 
-// Dashboard stats including revenue
+// Dashboard stats including revenue & operator breakdown
 router.get('/stats', requireAdmin, (req, res) => {
   const totalUsers = queryOne('SELECT COUNT(*) as c FROM users');
   const totalApps = queryOne('SELECT COUNT(*) as c FROM applications');
@@ -725,6 +725,19 @@ router.get('/stats', requireAdmin, (req, res) => {
   const approved = queryOne("SELECT COUNT(*) as c FROM applications WHERE status = 'approved'");
   const rejected = queryOne("SELECT COUNT(*) as c FROM applications WHERE status = 'rejected'");
   const revenue = queryOne("SELECT SUM(payment_amount) as total FROM applications WHERE payment_status = 'paid'");
+  const operatorBreakdown = queryAll(`
+    SELECT reviewed_by,
+           COUNT(*) as total,
+           SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved,
+           SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) as processing,
+           SUM(CASE WHEN status = 'correction' THEN 1 ELSE 0 END) as correction,
+           SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+           SUM(CASE WHEN status = 'approved' AND date(reviewed_at, '+330 minutes') = date('now', '+330 minutes') THEN 1 ELSE 0 END) as approved_today
+    FROM applications
+    WHERE reviewed_by IS NOT NULL AND reviewed_by != ''
+    GROUP BY reviewed_by
+    ORDER BY approved DESC, total DESC
+  `);
 
   res.json({
     totalUsers: totalUsers ? totalUsers.c : 0,
@@ -732,8 +745,41 @@ router.get('/stats', requireAdmin, (req, res) => {
     pending: pending ? pending.c : 0,
     approved: approved ? approved.c : 0,
     rejected: rejected ? rejected.c : 0,
-    totalRevenue: revenue && revenue.total ? revenue.total : 0
+    totalRevenue: revenue && revenue.total ? revenue.total : 0,
+    operatorBreakdown: operatorBreakdown || []
   });
+});
+
+// Admin UPI ID & Merchant Name settings
+router.get('/settings/upi', requireAdmin, (req, res) => {
+  const rows = queryAll("SELECT key, value FROM system_settings WHERE key IN ('upi_vpa', 'upi_merchant_name')");
+  const map = {};
+  (rows || []).forEach(r => { map[r.key] = r.value; });
+  res.json({
+    success: true,
+    vpa: (map.upi_vpa || '').trim() || 'karthiya1@fam',
+    merchantName: (map.upi_merchant_name || '').trim() || 'Pratik Karthiya'
+  });
+});
+
+router.post('/settings/upi', requireAdmin, (req, res) => {
+  const vpa = String(req.body.vpa || '').trim();
+  const merchantName = String(req.body.merchantName || '').trim();
+  if (!vpa || !vpa.includes('@')) {
+    return res.status(400).json({ error: 'Please enter a valid UPI ID (e.g. name@bank).' });
+  }
+  if (!merchantName || merchantName.length < 2) {
+    return res.status(400).json({ error: 'Please enter a valid Merchant Name.' });
+  }
+  runSql(
+    'INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    ['upi_vpa', vpa]
+  );
+  runSql(
+    'INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    ['upi_merchant_name', merchantName]
+  );
+  res.json({ success: true, vpa, merchantName, message: `UPI Gateway updated to ${merchantName} (${vpa})` });
 });
 
 // Operator IDs management (view & approve/reject applications only)

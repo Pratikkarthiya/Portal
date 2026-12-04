@@ -1,11 +1,12 @@
-import { getSession, jsonResponse, getPortalShutdownState, getPortalNoticeState, getRegistrationState, ensureOperatorsTable } from '../../utils.js';
+import { getSession, jsonResponse, getPortalShutdownState, getPortalNoticeState, getRegistrationState, ensureOperatorsTable, getUpiConfig } from '../../utils.js';
 
 export async function onRequestGet({ request, env }) {
-  const [session, shutdown, notice, regState] = await Promise.all([
+  const [session, shutdown, notice, regState, upiConfig] = await Promise.all([
     getSession(request, env),
     getPortalShutdownState(env),
     getPortalNoticeState(env),
-    getRegistrationState(env)
+    getRegistrationState(env),
+    getUpiConfig(env)
   ]);
 
   if (!session) {
@@ -23,6 +24,7 @@ export async function onRequestGet({ request, env }) {
     return jsonResponse({
       loggedIn: true,
       userType: 'admin',
+      upiConfig,
       portalShutdown: shutdown.isShutdown,
       shutdownMessage: shutdown.message,
       registrationStopped: regState.isStopped,
@@ -55,6 +57,7 @@ export async function onRequestGet({ request, env }) {
     loggedIn: true,
     userType: 'user',
     user,
+    upiConfig,
     portalShutdown: shutdown.isShutdown,
     shutdownMessage: shutdown.message,
     registrationStopped: regState.isStopped,

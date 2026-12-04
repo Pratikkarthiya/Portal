@@ -76,6 +76,32 @@ function isPdfMessage(msg) {
   return mime === 'application/pdf' || fname.endsWith('.pdf');
 }
 
+async function notifyBotError(requestId, appNo, errorText) {
+  try {
+    await fetch(`${PORTAL_URL}/api/worker/ll-pdf/complete`, {
+      method: 'POST',
+      headers: { ...HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'error_notify',
+        requestId,
+        applicationNumber: appNo,
+        errorText
+      })
+    });
+  } catch (e) {}
+}
+
+function isProgressMessage(text) {
+  const t = String(text || '').toLowerCase();
+  return /⏳|fetch\s*ho\s*raha|please\s*wait|processing|generating|checking/.test(t);
+}
+
+function isErrorMessage(text) {
+  const t = String(text || '').toLowerCase();
+  if (!t || isProgressMessage(t)) return false;
+  return /❌|no\s*record|not\s*found|invalid|failed|error|unavailable|expired|insufficient/.test(t);
+}
+
 async function processRequest(client, botEntity, req) {
   const reqId = req.id;
   const appNo = String(req.application_number || '').trim();
@@ -95,6 +121,14 @@ async function processRequest(client, botEntity, req) {
         if (isPdfMessage(msg)) {
           clearTimeout(timer);
           resolve(msg);
+          return;
+        }
+        const text = (msg && (msg.message || msg.text)) ? String(msg.message || msg.text).trim() : '';
+        if (text && isErrorMessage(text)) {
+          clearTimeout(timer);
+          const err = new Error(text);
+          err.isBotReplyError = true;
+          reject(err);
         }
       };
 
@@ -114,8 +148,14 @@ async function processRequest(client, botEntity, req) {
     const uploadRes = await uploadCompletedPdf(reqId, appNo, pdfBuffer, fname);
     console.log(`[#${reqId}] Uploaded ${fname} -> ${uploadRes.pdfUrl}`);
   } catch (err) {
-    console.error(`[#${reqId}] Error processing ${appNo}:`, err.message || err);
-    cooldownUntil.set(reqId, Date.now() + 60_000);
+    const errMsg = err.message || String(err);
+    console.error(`[#${reqId}] ${err.isBotReplyError ? 'Bot error reply' : 'Error processing'} ${appNo}:`, errMsg);
+    if (err.isBotReplyError) {
+      await notifyBotError(reqId, appNo, errMsg);
+      cooldownUntil.set(reqId, Date.now() + 300_000);
+    } else {
+      cooldownUntil.set(reqId, Date.now() + 60_000);
+    }
   } finally {
     if (handler) {
       client.removeEventHandler(handler, new NewMessage({ fromUsers: [botEntity] }));

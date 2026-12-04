@@ -9,6 +9,20 @@ const YOUPI_CONFIG = {
   verificationMode: 'MANUAL_UTR'
 };
 
+function getUpiConfigNode() {
+  try {
+    const rows = queryAll("SELECT key, value FROM system_settings WHERE key IN ('upi_vpa', 'upi_merchant_name')");
+    const map = {};
+    (rows || []).forEach(r => { map[r.key] = r.value; });
+    return {
+      vpa: (map.upi_vpa || '').trim() || YOUPI_CONFIG.vpa,
+      merchantName: (map.upi_merchant_name || '').trim() || YOUPI_CONFIG.merchantName
+    };
+  } catch (e) {
+    return { vpa: YOUPI_CONFIG.vpa, merchantName: YOUPI_CONFIG.merchantName };
+  }
+}
+
 function requireUser(req, res, next) {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'Please log in first' });
@@ -32,9 +46,10 @@ router.get('/config', requireUser, (req, res) => {
   // Batch fee is 5 * single fee
   const batchFee = feePerApp * 5;
 
+  const upi = getUpiConfigNode();
   res.json({
-    vpa: YOUPI_CONFIG.vpa,
-    merchantName: YOUPI_CONFIG.merchantName,
+    vpa: upi.vpa,
+    merchantName: upi.merchantName,
     feePerApp: feePerApp,
     batchFee: batchFee,
     paymentMode: paymentMode,
@@ -57,11 +72,12 @@ router.post('/create-session', requireUser, (req, res) => {
 
   const orderId = 'BATCH5-' + Date.now().toString(36).toUpperCase();
 
+  const upi = getUpiConfigNode();
   res.json({
     success: true,
     orderId: orderId,
-    vpa: YOUPI_CONFIG.vpa,
-    merchantName: YOUPI_CONFIG.merchantName,
+    vpa: upi.vpa,
+    merchantName: upi.merchantName,
     feePerApp: feePerApp,
     batchFee: batchFee,
     amount: batchFee, // exact total for all 5 applications

@@ -1,4 +1,4 @@
-import { getSession, jsonResponse, arrayBufferToBase64, sendTelegramAlert, escapeTgHtml, getPortalShutdownState } from '../../../utils.js';
+import { getSession, jsonResponse, arrayBufferToBase64, sendTelegramAlert, escapeTgHtml, getPortalShutdownState, getUpiConfig } from '../../../utils.js';
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
@@ -91,8 +91,9 @@ export async function onRequestPost({ request, env }) {
     ).bind(utrNumber).first();
 
     if (!bankEvent) {
+      const upi = await getUpiConfig(env);
       return jsonResponse({
-        error: `❌ Payment Failed: UTR "${utrNumber}" is invalid or not received by bank. Please ensure you transferred ₹${amount.toFixed(2)} to UPI ID karthiya1@fam and entered the genuine 12-digit UTR.`
+        error: `❌ Payment Failed: UTR "${utrNumber}" is invalid or not received by bank. Please ensure you transferred ₹${amount.toFixed(2)} to UPI ID ${upi.vpa} and entered the genuine 12-digit UTR.`
       }, 400);
     }
 

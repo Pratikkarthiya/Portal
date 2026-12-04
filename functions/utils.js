@@ -143,6 +143,23 @@ export async function getTelegramConfig(env) {
   return { token: String(token).trim(), adminChatId: String(adminChatId).trim(), enabled };
 }
 
+export async function getUpiConfig(env) {
+  let vpa = 'karthiya1@fam';
+  let merchantName = 'Pratik Karthiya';
+  if (env?.DB) {
+    try {
+      const rows = await env.DB.prepare(
+        "SELECT key, value FROM system_settings WHERE key IN ('upi_vpa', 'upi_merchant_name')"
+      ).all();
+      const map = {};
+      (rows?.results || []).forEach(r => { map[r.key] = r.value; });
+      if ((map.upi_vpa || '').trim()) vpa = map.upi_vpa.trim();
+      if ((map.upi_merchant_name || '').trim()) merchantName = map.upi_merchant_name.trim();
+    } catch (e) {}
+  }
+  return { vpa, merchantName };
+}
+
 // Dispatches formatted HTML message (and optional base64 photo) to any Telegram chat ID
 export async function sendTelegramToChat(env, targetChatId, messageHtml, photoDataUrl = '') {
   try {

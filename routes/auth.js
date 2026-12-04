@@ -147,17 +147,32 @@ router.post('/logout', (req, res) => {
   res.json({ success: true });
 });
 
+function getUpiConfigNode() {
+  try {
+    const rows = queryAll("SELECT key, value FROM system_settings WHERE key IN ('upi_vpa', 'upi_merchant_name')");
+    const map = {};
+    (rows || []).forEach(r => { map[r.key] = r.value; });
+    return {
+      vpa: (map.upi_vpa || '').trim() || 'karthiya1@fam',
+      merchantName: (map.upi_merchant_name || '').trim() || 'Pratik Karthiya'
+    };
+  } catch (e) {
+    return { vpa: 'karthiya1@fam', merchantName: 'Pratik Karthiya' };
+  }
+}
+
 // Check session
 router.get('/me', (req, res) => {
   const shutdown = getPortalShutdownStateNode();
   const notice = getPortalNoticeStateNode();
   const regState = getRegistrationStateNode();
+  const upiConfig = getUpiConfigNode();
   if (req.session.userId) {
     const user = queryOne('SELECT id, name, email, application_fee, ll_pdf_fee, wallet_balance, telegram_chat_id, created_at FROM users WHERE id = ?', [req.session.userId]);
-    return res.json({ loggedIn: true, userType: 'user', user, portalShutdown: shutdown.isShutdown, shutdownMessage: shutdown.message, registrationStopped: regState.isStopped, registrationMessage: regState.message, portalNotice: notice });
+    return res.json({ loggedIn: true, userType: 'user', user, upiConfig, portalShutdown: shutdown.isShutdown, shutdownMessage: shutdown.message, registrationStopped: regState.isStopped, registrationMessage: regState.message, portalNotice: notice });
   }
   if (req.session.adminId) {
-    return res.json({ loggedIn: true, userType: 'admin', portalShutdown: shutdown.isShutdown, shutdownMessage: shutdown.message, registrationStopped: regState.isStopped, registrationMessage: regState.message, portalNotice: notice });
+    return res.json({ loggedIn: true, userType: 'admin', upiConfig, portalShutdown: shutdown.isShutdown, shutdownMessage: shutdown.message, registrationStopped: regState.isStopped, registrationMessage: regState.message, portalNotice: notice });
   }
   if (req.session.operatorId) {
     const operator = queryOne('SELECT id, name, username, is_active, created_at FROM operators WHERE id = ?', [req.session.operatorId]);

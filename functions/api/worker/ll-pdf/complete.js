@@ -1,4 +1,4 @@
-import { jsonResponse, arrayBufferToBase64, sendTelegramToChat, escapeTgHtml } from '../../../utils.js';
+import { jsonResponse, arrayBufferToBase64, sendTelegramToChat, sendTelegramAlert, escapeTgHtml } from '../../../utils.js';
 
 async function verifyWorkerKey(request, env) {
   const provided =
@@ -27,6 +27,21 @@ export async function onRequestPost({ request, env }) {
   }
 
   const contentType = request.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    const body = await request.json().catch(() => ({}));
+    if (body.action === 'error_notify') {
+      const appNo = String(body.applicationNumber || '').trim();
+      const errTxt = String(body.errorText || 'Bot returned an error').trim();
+      try {
+        await sendTelegramAlert(
+          env,
+          `⚠️ <b>KP CYBER — LL PDF BOT REPLY</b>\n━━━━━━━━━━━━━━━━━━\n📝 <b>App Number:</b> <code>${escapeTgHtml(appNo)}</code>\n🤖 <b>Bot Reply:</b> ${escapeTgHtml(errTxt)}\n🔗 <a href="https://kpcyber.in/admin">Check in Admin LL PDFs</a>`
+        );
+      } catch (e) {}
+      return jsonResponse({ success: true, notified: true });
+    }
+    return jsonResponse({ error: 'Unsupported JSON action' }, 400);
+  }
   if (!contentType.includes('multipart/form-data')) {
     return jsonResponse({ error: 'Expected multipart/form-data' }, 400);
   }

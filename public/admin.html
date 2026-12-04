@@ -24,6 +24,7 @@
           <button class="btn btn-sm" id="registrationToggleBtn" onclick="closeAdminMenu(); toggleRegistrationStatus()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Open or stop new user self-registration">🟢 Registration Open</button>
           <button class="btn btn-primary btn-sm" onclick="closeAdminMenu(); openCreateUserModal()" style="width:100%;justify-content:flex-start;border-radius:10px;">➕ Provision User ID</button>
           <button class="btn btn-sm" onclick="closeAdminMenu(); openOperatorsModal()" style="width:100%;justify-content:flex-start;background:rgba(88,86,214,0.14);color:#5856d6;border:1px solid rgba(88,86,214,0.28);font-weight:700;border-radius:10px;" title="Create Operator IDs (view &amp; approve/reject applications only)">👷 Operator IDs</button>
+          <button class="btn btn-sm" onclick="closeAdminMenu(); openUpiSettingsModal()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.14);color:#15803d;border:1px solid rgba(52,199,89,0.28);font-weight:700;border-radius:10px;" title="Change Payment Gateway UPI ID and Merchant Name">💳 UPI Settings</button>
           <div style="height:1px;background:rgba(0,0,0,0.08);margin:0.15rem 0;"></div>
           <button class="btn-logout" onclick="closeAdminMenu(); logout()" style="width:100%;justify-content:center;border-radius:10px;">Sign Out</button>
         </div>
@@ -38,7 +39,8 @@
         <span style="font-size:1.3rem;">⚡</span>
         <div>
           <div style="font-weight:700;font-size:0.92rem;color:var(--text-main);">
-            Payment Gateway: <strong>Pratik Karthiya</strong> (<code>karthiya1@fam</code>)
+            Payment Gateway: <strong id="adminBannerMerchantName">Pratik Karthiya</strong> (<code id="adminBannerUpiVpa">karthiya1@fam</code>)
+            <button type="button" onclick="openUpiSettingsModal()" style="margin-left:8px;padding:2px 8px;font-size:0.74rem;border-radius:999px;border:1px solid rgba(0,113,227,0.3);background:rgba(0,113,227,0.1);color:var(--accent-blue);font-weight:700;cursor:pointer;">✏️ Change UPI</button>
           </div>
           <div style="font-size:0.8rem;color:var(--text-secondary);">
             Billing Policy: <strong>5-Application Batch Cycle</strong> • Apps 1–4 free, 5th pays full batch with Bank UTR & Screenshot
@@ -84,6 +86,32 @@
         <div class="stat-card" onclick="switchAdminSection('payments')" style="cursor:pointer;" title="Click to view payment ledger">
           <div class="stat-num" id="statRevenue" style="color:var(--accent-blue)">₹0</div>
           <div class="stat-label">Total Fees Collected ↗</div>
+        </div>
+      </div>
+
+      <!-- Operator Performance Breakdown -->
+      <div class="users-table-wrapper" id="operatorBreakdownCard" style="margin-top:0.5rem;">
+        <div class="table-header" style="padding:1rem 1.4rem;">
+          <h3>👷 Operator &amp; Admin Performance Breakdown</h3>
+          <span style="font-size:0.8rem;color:var(--text-secondary);font-weight:600;">Applications reviewed &amp; approved per staff ID</span>
+        </div>
+        <div class="table-scroll-container">
+          <table style="min-width:600px;">
+            <thead>
+              <tr>
+                <th>Staff / Operator</th>
+                <th>Approved Today</th>
+                <th>Total Approved</th>
+                <th>Processing</th>
+                <th>Correction</th>
+                <th>Rejected</th>
+                <th>Total Reviewed</th>
+              </tr>
+            </thead>
+            <tbody id="operatorBreakdownBody">
+              <tr><td colspan="7" style="text-align:center;padding:1.25rem;color:var(--text-secondary);">Loading staff breakdown...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -245,7 +273,7 @@
           <p>Track every rupee: UPI wallet top-ups, batch & one-time payments, wallet usage, pending slots, and live Android bank alerts.</p>
         </div>
         <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-          <span class="badge badge-approved" style="font-size:0.82rem;">Pratik Karthiya (karthiya1@fam)</span>
+          <span class="badge badge-approved" id="trackerBannerUpi" style="font-size:0.82rem;">Pratik Karthiya (karthiya1@fam)</span>
           <button class="btn btn-sm" onclick="refreshAllPaymentRecords()" id="refreshPaymentsBtn" style="background:rgba(0,113,227,0.14);color:var(--accent-blue);border:1px solid rgba(0,113,227,0.28);padding:0.4rem 0.8rem;border-radius:10px;font-weight:700;cursor:pointer;">🔄 Refresh</button>
           <button class="btn btn-sm" onclick="exportPaymentsCsv()" style="background:rgba(52,199,89,0.15);color:#15803d;border:1px solid rgba(52,199,89,0.3);padding:0.4rem 0.8rem;border-radius:10px;font-weight:700;cursor:pointer;">⬇️ Export CSV</button>
         </div>
@@ -699,6 +727,32 @@
     </div>
   </div>
 
+  <!-- UPI Gateway Settings Modal -->
+  <div class="modal-overlay" id="upiSettingsModal">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h3>💳 UPI Payment Gateway Settings</h3>
+        <button class="modal-close" onclick="closeUpiSettingsModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.9rem;">
+          Update the UPI ID (VPA) and Merchant Name shown on user payment QR codes, wallet top-ups, and UTR checks.
+        </p>
+        <form onsubmit="saveUpiSettings(event)">
+          <div class="form-group">
+            <label>Merchant Display Name</label>
+            <input type="text" id="upiMerchantNameInput" required placeholder="e.g. Pratik Karthiya">
+          </div>
+          <div class="form-group">
+            <label>UPI ID (VPA)</label>
+            <input type="text" id="upiVpaInput" required placeholder="e.g. karthiya1@fam">
+          </div>
+          <button type="submit" class="btn btn-primary" id="upiSaveBtn" style="width:100%;justify-content:center;">💾 Save UPI Settings</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <script>
     let cachedUsers = [];
     let cachedAllApplications = [];
@@ -920,7 +974,7 @@
         window.location.href = '/admin/login';
         return;
       }
-      Promise.all([loadStats(), loadUsers(), loadAllApplications(), loadWalletTransactions(), loadBankEvents(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus()]);
+      Promise.all([loadStats(), loadUsers(), loadAllApplications(), loadWalletTransactions(), loadBankEvents(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings()]);
       startAdminAutoSync();
     });
 
@@ -1451,6 +1505,67 @@
       document.getElementById('operatorsModal').classList.remove('active');
     }
 
+    function openUpiSettingsModal() {
+      document.getElementById('upiSettingsModal').classList.add('active');
+      loadUpiSettings();
+    }
+
+    function closeUpiSettingsModal() {
+      document.getElementById('upiSettingsModal').classList.remove('active');
+    }
+
+    function applyAdminUpiLabels(vpa, merchantName) {
+      const mEl = document.getElementById('adminBannerMerchantName');
+      const vEl = document.getElementById('adminBannerUpiVpa');
+      const tEl = document.getElementById('trackerBannerUpi');
+      if (mEl && merchantName) mEl.textContent = merchantName;
+      if (vEl && vpa) vEl.textContent = vpa;
+      if (tEl && vpa && merchantName) tEl.textContent = `${merchantName} (${vpa})`;
+    }
+
+    async function loadUpiSettings() {
+      try {
+        const res = await fetch('/api/admin/settings/upi');
+        const data = await res.json();
+        if (res.ok && data.success) {
+          applyAdminUpiLabels(data.vpa, data.merchantName);
+          const vInp = document.getElementById('upiVpaInput');
+          const mInp = document.getElementById('upiMerchantNameInput');
+          if (vInp) vInp.value = data.vpa || '';
+          if (mInp) mInp.value = data.merchantName || '';
+        }
+      } catch (e) {}
+    }
+
+    async function saveUpiSettings(e) {
+      e.preventDefault();
+      const btn = document.getElementById('upiSaveBtn');
+      const vpa = document.getElementById('upiVpaInput').value.trim();
+      const merchantName = document.getElementById('upiMerchantNameInput').value.trim();
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/admin/settings/upi', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ vpa, merchantName })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          applyAdminUpiLabels(data.vpa, data.merchantName);
+          closeUpiSettingsModal();
+          alert(data.message || 'UPI settings saved!');
+        } else {
+          alert(data.error || 'Failed to save UPI settings.');
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Save UPI Settings';
+      }
+    }
+
     async function loadOperators() {
       const wrap = document.getElementById('operatorsListWrap');
       try {
@@ -1554,6 +1669,26 @@
       document.getElementById('statPending').textContent = s.pending;
       document.getElementById('statApproved').textContent = s.approved;
       document.getElementById('statRevenue').textContent = '₹' + (s.totalRevenue || 0).toFixed(2);
+
+      const opBody = document.getElementById('operatorBreakdownBody');
+      if (opBody) {
+        const rows = s.operatorBreakdown || [];
+        if (!rows.length) {
+          opBody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:1.25rem;color:var(--text-secondary);">No reviewed applications recorded yet.</td></tr>';
+        } else {
+          opBody.innerHTML = rows.map(r => `
+            <tr>
+              <td><strong>👤 ${escapeHtml(r.reviewed_by)}</strong></td>
+              <td><span class="badge badge-approved">${r.approved_today || 0} today</span></td>
+              <td><strong style="color:#15803d;">${r.approved || 0}</strong></td>
+              <td><strong style="color:#0369a1;">${r.processing || 0}</strong></td>
+              <td><strong style="color:#b45309;">${r.correction || 0}</strong></td>
+              <td><strong style="color:#b91c1c;">${r.rejected || 0}</strong></td>
+              <td><strong>${r.total || 0}</strong></td>
+            </tr>
+          `).join('');
+        }
+      }
     }
 
     async function loadUsers() {
@@ -3242,6 +3377,9 @@
     });
     document.getElementById('operatorsModal').addEventListener('click', e => {
       if (e.target === e.currentTarget) closeOperatorsModal();
+    });
+    document.getElementById('upiSettingsModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeUpiSettingsModal();
     });
 
     async function logout() {

@@ -229,9 +229,24 @@
           <tr>
             <td>${idx + 1}</td>
             <td><strong>${esc(a.user_name || 'Candidate')}</strong></td>
-            <td><code>${esc(a.application_number)}</code></td>
-            <td>${esc(a.date_of_birth)}</td>
-            <td><code>${esc(a.app_password)}</code></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;white-space:nowrap;">
+                <code style="font-weight:700;">${esc(a.application_number)}</code>
+                <button class="copy-badge" onclick="copyItem('${esc(a.application_number)}', this, 'App #')" title="Copy Application Number">📋 Copy</button>
+              </div>
+            </td>
+            <td>
+              <div style="display:flex;align-items:center;gap:5px;white-space:nowrap;">
+                <span>${esc(formatDob(a.date_of_birth))}</span>
+                <button class="copy-badge" onclick="copyItem('${esc(a.date_of_birth)}', this, 'DOB')" title="Copy DOB">📋</button>
+              </div>
+            </td>
+            <td>
+              <div style="display:flex;align-items:center;gap:5px;white-space:nowrap;">
+                <code>${esc(a.app_password)}</code>
+                <button class="copy-badge" onclick="copyItem('${esc(a.app_password)}', this, 'PASS')" title="Copy Password">📋</button>
+              </div>
+            </td>
             <td>${photoBtn}${resultBtn}</td>
             <td>
               <span class="badge ${badgeCls}">${esc(a.status)}</span>
@@ -239,10 +254,12 @@
             </td>
             <td style="max-width:180px;font-size:0.82rem;">${esc(a.admin_remarks || '—')}</td>
             <td>
-              <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
                 <button class="view-btn" style="background:rgba(52,199,89,0.18);color:#15803d;font-weight:700;" onclick="openOpReview(${a.id}, 'approved')">✅ Approve</button>
                 <button class="view-btn" style="background:rgba(0,113,227,0.15);color:#0071e3;font-weight:700;" onclick="openOpReview(${a.id}, 'processing')">🔄 Processing</button>
                 <button class="view-btn" style="background:rgba(255,149,0,0.18);color:#b45309;font-weight:700;" onclick="openOpReview(${a.id}, 'correction')">⚠️ Correction</button>
+                <button class="copy-all-btn" onclick="sendToExamBot(${a.id}, this)" style="background:rgba(26,107,58,0.12);color:#15803d;border-color:rgba(26,107,58,0.3);" title="Auto-fill on kabirservices.online/exam-bot">🚀 Exam Bot</button>
+                <button class="copy-all-btn" onclick="copyAppDetails('${esc(a.application_number)}', '${esc(a.date_of_birth)}', '${esc(a.app_password)}', this)" title="Copy in 1-Line">📋 Copy 1-Line</button>
               </div>
             </td>
           </tr>
@@ -322,6 +339,120 @@
         btn.disabled = false;
         btn.textContent = 'Confirm';
       }
+    }
+
+    function formatDob(dob) {
+      if (!dob) return '';
+      const s = String(dob).trim();
+      const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (iso) return `${iso[3].padStart(2, '0')}-${iso[2].padStart(2, '0')}-${iso[1]}`;
+      return s;
+    }
+
+    function copyToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-999999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function copyItem(text, btnEl, label) {
+      if (window.event) window.event.stopPropagation();
+      let val = String(text || '').trim();
+      if (label === 'DOB') val = formatDob(val);
+      copyToClipboard(val);
+      if (btnEl) {
+        const orig = btnEl.innerHTML;
+        btnEl.innerHTML = '✅ Copied!';
+        btnEl.style.color = '#15803d';
+        btnEl.style.borderColor = '#15803d';
+        setTimeout(() => {
+          btnEl.innerHTML = orig;
+          btnEl.style.color = '';
+          btnEl.style.borderColor = '';
+        }, 1800);
+      }
+    }
+
+    function copyAppDetails(appNum, dob, password, btnEl) {
+      if (window.event) window.event.stopPropagation();
+      const oneLine = `${String(appNum || '').trim()} ${formatDob(dob)} ${String(password || '').trim()}`;
+      copyToClipboard(oneLine);
+      if (btnEl) {
+        const orig = btnEl.innerHTML;
+        btnEl.innerHTML = '✅ Copied 1-Line!';
+        btnEl.style.color = '#15803d';
+        btnEl.style.borderColor = '#15803d';
+        setTimeout(() => {
+          btnEl.innerHTML = orig;
+          btnEl.style.color = '';
+          btnEl.style.borderColor = '';
+        }, 1800);
+      }
+    }
+
+    const pendingExamBotRequests = {};
+    window.addEventListener('message', (event) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      const msg = event.data;
+      if (msg && msg.type === 'KP_CYBER_EXT_ACK' && msg.requestId && pendingExamBotRequests[msg.requestId]) {
+        pendingExamBotRequests[msg.requestId].ack = true;
+      }
+    });
+
+    function sendToExamBot(appId, btnEl) {
+      if (window.event) window.event.stopPropagation();
+      const app = (allOpApps || []).find(a => a.id === appId);
+      if (!app) return;
+
+      const reqId = 'eb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      pendingExamBotRequests[reqId] = { ack: false };
+      const origHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) btnEl.innerHTML = '⏳ Sending...';
+
+      window.postMessage({
+        type: 'KP_CYBER_AUTOFILL_EXAM_BOT',
+        requestId: reqId,
+        payload: {
+          id: app.id,
+          applicationNumber: app.application_number,
+          dateOfBirth: app.date_of_birth,
+          appPassword: app.app_password,
+          photoUrl: app.photo_url || '',
+          candidateName: app.user_name || ''
+        }
+      }, window.location.origin);
+
+      setTimeout(() => {
+        const state = pendingExamBotRequests[reqId];
+        delete pendingExamBotRequests[reqId];
+        if (state && state.ack) {
+          if (btnEl) {
+            btnEl.innerHTML = '✅ Sent to Exam Bot!';
+            setTimeout(() => { btnEl.innerHTML = origHtml; }, 2200);
+          }
+        } else {
+          if (btnEl) btnEl.innerHTML = origHtml;
+          copyToClipboard(`${app.application_number} ${formatDob(app.date_of_birth)} ${app.app_password}`);
+          alert(
+            '⚡ To enable 1-Click Auto-Fill on kabirservices.online/exam-bot, load Chrome extension E:\\KP\\chrome-extension.\n\n' +
+            '✅ Credentials copied to clipboard!'
+          );
+        }
+      }, 650);
     }
 
     async function logout() {

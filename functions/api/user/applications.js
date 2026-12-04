@@ -1,4 +1,4 @@
-import { getSession, jsonResponse, arrayBufferToBase64, sendTelegramAlert, escapeTgHtml, getPortalShutdownState } from '../../utils.js';
+import { getSession, jsonResponse, arrayBufferToBase64, sendTelegramAlert, escapeTgHtml, getPortalShutdownState, getUpiConfig } from '../../utils.js';
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
@@ -154,8 +154,9 @@ export async function onRequestPost({ request, env }) {
       ).bind(cleanUtr).first();
 
       if (!bankEvent) {
+        const upi = await getUpiConfig(env);
         return jsonResponse({
-          error: `❌ Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${feePerApp.toFixed(2)} to UPI ID karthiya1@fam and enter the genuine 12-digit UTR.`,
+          error: `❌ Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${feePerApp.toFixed(2)} to UPI ID ${upi.vpa} and enter the genuine 12-digit UTR.`,
           requiresPayment: true,
           isOneTimePayment: true,
           amountDue: feePerApp,
@@ -240,8 +241,9 @@ export async function onRequestPost({ request, env }) {
       ).bind(cleanUtr).first();
 
       if (!bankEvent) {
+        const upi = await getUpiConfig(env);
         return jsonResponse({
-          error: `❌ Batch Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${batchAmount.toFixed(2)} to UPI ID karthiya1@fam and enter the genuine 12-digit UTR.`,
+          error: `❌ Batch Payment Failed: UTR "${cleanUtr}" is invalid or not received by bank. Please transfer ₹${batchAmount.toFixed(2)} to UPI ID ${upi.vpa} and enter the genuine 12-digit UTR.`,
           requiresPayment: true,
           batchTotal: batchAmount
         }, 400);

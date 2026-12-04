@@ -1,4 +1,4 @@
-import { getSession, jsonResponse } from '../../utils.js';
+import { getSession, jsonResponse, getUpiConfig } from '../../utils.js';
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
@@ -6,12 +6,15 @@ export async function onRequestGet({ request, env }) {
     return jsonResponse({ error: 'Please log in first' }, 401);
   }
 
-  const user = await env.DB.prepare('SELECT application_fee FROM users WHERE id = ?').bind(session.user_id).first();
+  const [user, upi] = await Promise.all([
+    env.DB.prepare('SELECT application_fee FROM users WHERE id = ?').bind(session.user_id).first(),
+    getUpiConfig(env)
+  ]);
   const fee = user && user.application_fee ? user.application_fee : 200.00;
 
   return jsonResponse({
-    vpa: 'karthiya1@fam',
-    merchantName: 'Pratik Karthiya',
+    vpa: upi.vpa,
+    merchantName: upi.merchantName,
     amount: fee,
     verificationMode: 'MANUAL_UTR'
   });
