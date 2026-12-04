@@ -22,8 +22,9 @@
       el.value = value;
     }
     el.dispatchEvent(new Event('focus', { bubbles: true }));
-    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText', data: String(value) }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
     el.dispatchEvent(new Event('blur', { bubbles: true }));
   }
 
@@ -33,6 +34,7 @@
       el.name,
       el.placeholder,
       el.getAttribute('aria-label'),
+      el.getAttribute('formcontrolname'),
       el.getAttribute('autocomplete'),
       el.className
     ];
@@ -43,11 +45,12 @@
     const parentLbl = el.closest('label');
     if (parentLbl) parts.push(parentLbl.textContent);
 
-    // Check nearby label/text in previous sibling or parent container
-    const parent = el.parentElement;
-    if (parent) {
-      const prev = parent.querySelector('label, .label, span, strong');
-      if (prev && prev !== el) parts.push(prev.textContent);
+    // Check nearby label/text in parent and grandparent wrappers (for Angular/React icon-wrapped inputs)
+    let wrap = el.parentElement;
+    for (let depth = 0; depth < 2 && wrap; depth++) {
+      const prev = wrap.querySelector('label, .label, span, strong');
+      if (prev && prev !== el && prev.textContent.length < 60) parts.push(prev.textContent);
+      wrap = wrap.parentElement;
     }
     return parts.filter(Boolean).join(' ').toLowerCase();
   }
@@ -158,10 +161,14 @@
       filled.push('Password');
     }
 
-    // 2. Find DOB field (type=date or dob/birth hint)
+    // 2. Find DOB field (type=date, DD-MM-YYYY placeholder, or dob/birth hint)
     let dobEl = textInputs.find((el) => !used.has(el) && (el.type || '').toLowerCase() === 'date');
     if (!dobEl) {
-      dobEl = textInputs.find((el) => !used.has(el) && /(dob|d\.o\.b|birth|date\s*of\s*birth|bdate|janm)/.test(getFieldTextHint(el)));
+      dobEl = textInputs.find((el) => {
+        if (used.has(el)) return false;
+        const hint = getFieldTextHint(el);
+        return /(dob|d\.o\.b|birth|date\s*of\s*birth|bdate|janm|dd[-\/\s]*mm[-\/\s]*yyyy|mm[-\/\s]*dd[-\/\s]*yyyy|yyyy[-\/\s]*mm[-\/\s]*dd|\bdate\b)/.test(hint);
+      });
     }
     if (dobEl && payload.dateOfBirth) {
       setNativeValue(dobEl, formatDobForInput(payload.dateOfBirth, dobEl));
@@ -180,14 +187,14 @@
         return /(app\s*no|app\s*num|appnumber|appl\s*no|applno|application|reg\s*no|registration|roll|ref\s*no|user\s*id|username)/.test(getFieldTextHint(el));
       });
     }
-    // Fallback: first unused visible text/number/tel input (excluding generic search bars)
+    // Fallback: first unused visible text/number/tel input (excluding generic search/date bars)
     if (!appEl) {
       appEl = textInputs.find((el) => {
         if (used.has(el)) return false;
         const t = (el.type || '').toLowerCase();
         if (t === 'password' || t === 'date' || t === 'email' || t === 'search') return false;
         const hint = getFieldTextHint(el);
-        return !/search|captcha|otp/.test(hint);
+        return !/search|captcha|otp|dd[-\/\s]*mm|yyyy/.test(hint);
       });
     }
     if (appEl && appVal) {
