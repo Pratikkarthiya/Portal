@@ -1020,7 +1020,7 @@
             });
           }
         } catch (e) {}
-      }, 2500);
+      }, 6000);
     }
 
     function stopAutoPaymentDetection() {
@@ -1147,7 +1147,7 @@
       if (userAutoSyncTimer) clearInterval(userAutoSyncTimer);
       userAutoSyncTimer = setInterval(() => {
         if (!document.hidden) runUserAutoSync(false);
-      }, 8000);
+      }, 60000);
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) runUserAutoSync(false);
       });
