@@ -59,7 +59,8 @@
       <button class="ios-tab-btn" onclick="switchAdminSection('applications')">📋 All Applications</button>
       <button class="ios-tab-btn" onclick="switchAdminSection('payments')">💳 Payments & UTRs</button>
       <button class="ios-tab-btn" onclick="switchAdminSection('llpdf')">📄 LL PDFs <span id="llPdfAdminBadge" style="font-size:0.75rem;opacity:0.85;"></span></button>
-    </div>
+      <button class="ios-tab-btn" onclick="switchAdminSection('support')">💬 Support <span id="supportAdminBadge" style="font-size:0.75rem;opacity:0.85;"></span></button>
+        </div>
 
     <!-- ========================================================
          SECTION 1: OVERVIEW & ANALYTICS
@@ -383,7 +384,23 @@
         </div>
       </div>
     </div>
-  </div>
+
+    <!-- ==========================================
+         SECTION 6: SUPPORT MESSAGES
+         ========================================== -->
+    <div class="dashboard-section" id="admin-section-support">
+      <div class="section-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+        <div>
+          <h2 style="margin:0;">💬 User Support Messages</h2>
+          <p style="margin:0.25rem 0 0;font-size:0.86rem;color:var(--text-secondary);">View and reply to help messages submitted by users.</p>
+        </div>
+        <button class="btn btn-sm" onclick="loadAdminSupportMessages()" style="background:rgba(0,113,227,0.14);color:var(--accent-blue);">🔄 Refresh Messages</button>
+      </div>
+      <div id="adminSupportList">
+        <div style="text-align:center;padding:2.5rem;color:var(--text-secondary);">Loading support messages...</div>
+      </div>
+    </div>
+    </div>
 
   <!-- Glass Modal: Create User with Customized Fee -->
   <div class="modal-overlay" id="createUserModalOverlay">
@@ -944,7 +961,7 @@
       const tabs = document.querySelectorAll('#adminTabs .ios-tab-btn');
       tabs.forEach(btn => btn.classList.remove('active'));
 
-      const map = { 'overview': 0, 'users': 1, 'applications': 2, 'payments': 3, 'llpdf': 4 };
+      const map = { 'overview': 0, 'users': 1, 'applications': 2, 'payments': 3, 'llpdf': 4, 'support': 5 };
       if (tabs[map[sectionId]]) tabs[map[sectionId]].classList.add('active');
 
       if (sectionId === 'applications' && cachedAllApplications.length === 0) {
@@ -956,6 +973,9 @@
       }
       if (sectionId === 'llpdf') {
         loadAdminLlPdfRequests();
+      }
+      if (sectionId === 'support') {
+        loadAdminSupportMessages();
       }
     }
 
@@ -3381,6 +3401,81 @@
     document.getElementById('upiSettingsModal').addEventListener('click', e => {
       if (e.target === e.currentTarget) closeUpiSettingsModal();
     });
+    function escapeAdminSupportHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadAdminSupportMessages() {
+      const container = document.getElementById('adminSupportList');
+      const badge = document.getElementById('supportAdminBadge');
+      if (!container) return;
+      try {
+        const res = await fetch('/api/admin/support');
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          container.innerHTML = `<div style="padding:1.5rem;color:var(--accent-red);text-align:center;">${escapeAdminSupportHtml(data.error || 'Failed to load support messages.')}</div>`;
+          return;
+        }
+        const msgs = data.messages || [];
+        const openCount = msgs.filter(m => String(m.status || '').toLowerCase() === 'open').length;
+        if (badge) badge.textContent = openCount > 0 ? `(${openCount})` : '';
+        if (!msgs.length) {
+          container.innerHTML = '<div style="text-align:center;padding:2.5rem;color:var(--text-secondary);">No support messages from users yet.</div>';
+          return;
+        }
+        container.innerHTML = msgs.map(m => {
+          const st = String(m.status || 'open').toLowerCase();
+          const badgeBg = st === 'replied' ? 'rgba(52,199,89,0.16)' : (st === 'closed' ? 'rgba(142,142,147,0.2)' : 'rgba(255,149,0,0.2)');
+          const badgeColor = st === 'replied' ? '#15803d' : (st === 'closed' ? '#475569' : '#b45309');
+          const createdStr = m.created_at ? new Date(m.created_at + (m.created_at.includes('Z') ? '' : 'Z')).toLocaleString('en-IN') : '';
+          const userLabel = `${escapeAdminSupportHtml(m.user_name || 'User')} (${escapeAdminSupportHtml(m.user_email || 'ID #' + m.user_id)})`;
+          return `
+            <div class="glass-card" style="padding:1.15rem 1.25rem;margin-bottom:0.9rem;border:1px solid var(--glass-border,rgba(0,0,0,0.1));border-radius:14px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+                <div>
+                  <strong style="font-size:0.96rem;">${escapeAdminSupportHtml(m.subject || 'General Help')}</strong>
+                  <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.15rem;">From: ${userLabel} · ${escapeAdminSupportHtml(createdStr)}</div>
+                </div>
+                <span style="font-size:0.74rem;font-weight:700;text-transform:uppercase;padding:0.22rem 0.6rem;border-radius:999px;background:${badgeBg};color:${badgeColor};">${escapeAdminSupportHtml(st)}</span>
+              </div>
+              <div style="padding:0.7rem 0.85rem;border-radius:10px;background:rgba(0,0,0,0.035);font-size:0.89rem;white-space:pre-wrap;margin-bottom:0.75rem;">${escapeAdminSupportHtml(m.message)}</div>
+              <textarea id="adminSupportReply-${m.id}" rows="2" placeholder="Write reply to user..." style="width:100%;padding:0.6rem 0.8rem;border-radius:10px;border:1px solid var(--glass-border,rgba(0,0,0,0.16));font-size:0.88rem;margin-bottom:0.6rem;resize:vertical;">${escapeAdminSupportHtml(m.admin_reply || '')}</textarea>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" onclick="saveAdminSupportReply(${m.id}, 'replied')">📩 Send Reply</button>
+                <button class="btn btn-sm" onclick="saveAdminSupportReply(${m.id}, 'closed')" style="background:rgba(142,142,147,0.18);color:var(--text-main);">✅ Mark Closed</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = '<div style="padding:1.5rem;color:var(--accent-red);text-align:center;">Network error loading support messages.</div>';
+      }
+    }
+
+    async function saveAdminSupportReply(id, status) {
+      const replyEl = document.getElementById(`adminSupportReply-${id}`);
+      const admin_reply = replyEl ? replyEl.value.trim() : '';
+      try {
+        const res = await fetch('/api/admin/support', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, admin_reply, status })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          await loadAdminSupportMessages();
+        } else {
+          alert(data.error || 'Failed to update support message.');
+        }
+      } catch (err) {
+        alert('Network error: ' + err.message);
+      }
+    }
+
 
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
