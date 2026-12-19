@@ -9,11 +9,7 @@ export async function onRequestGet({ request, env }) {
   await ensureApplicationsReviewedByColumn(env);
 
   const usersCount = (await env.DB.prepare('SELECT COUNT(*) as c FROM users').first()).c;
-  const appsCount = (await env.DB.prepare('SELECT COUNT(*) as c FROM applications').first()).c;
-  const pending = (await env.DB.prepare('SELECT COUNT(*) as c FROM applications WHERE status = "pending"').first()).c;
-  const approved = (await env.DB.prepare('SELECT COUNT(*) as c FROM applications WHERE status = "approved"').first()).c;
-  const rejected = (await env.DB.prepare('SELECT COUNT(*) as c FROM applications WHERE status = "rejected"').first()).c;
-  const rev = await env.DB.prepare('SELECT SUM(payment_amount) as total FROM applications WHERE payment_status = "paid"').first();
+  const appStats = await env.DB.prepare(`SELECT COUNT(*) as totalApplications, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending, SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved, SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected, SUM(CASE WHEN payment_status = 'paid' THEN payment_amount ELSE 0 END) as totalRevenue FROM applications`).first(); const appsCount = appStats?.totalApplications || 0; const pending = appStats?.pending || 0; const approved = appStats?.approved || 0; const rejected = appStats?.rejected || 0; const rev = { total: appStats?.totalRevenue || 0 };
 
   const { results: operatorBreakdown } = await env.DB.prepare(`
     SELECT reviewed_by,
