@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env }) {
            (photo_url IS NOT NULL AND photo_url != '') AS has_photo,
            (payment_screenshot_url IS NOT NULL AND payment_screenshot_url != '') AS has_receipt,
            (result_photo_url IS NOT NULL AND result_photo_url != '') AS has_result
-    FROM applications WHERE user_id = ? ORDER BY submitted_at DESC
+    FROM applications WHERE user_id = ? ORDER BY submitted_at DESC LIMIT 100
   `).bind(session.user_id).all();
 
   const applications = (rawApps || []).map(a => ({
