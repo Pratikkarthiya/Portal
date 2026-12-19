@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   // Lightweight query: Excludes massive Base64 strings from the JSON response
   // Images are served asynchronously and cached via /api/media/:appId/:type
   const { results: rawApps } = await env.DB.prepare(`
-    SELECT a.id, a.user_id, a.application_number, a.date_of_birth, a.app_password,
+    SELECT a.id, a.user_id, a.application_number, a.date_of_birth, a.app_password, a.state,
            a.payment_status, a.payment_id, a.payment_amount, a.payment_method, a.paid_at,
            a.status, a.admin_remarks, a.submitted_at, a.reviewed_at, a.reviewed_by,
            (a.photo_url IS NOT NULL AND a.photo_url != '') AS has_photo,
@@ -20,7 +20,7 @@ export async function onRequestGet({ request, env }) {
            u.name as user_name, u.email as user_email, u.application_fee
     FROM applications a
     JOIN users u ON a.user_id = u.id
-    ORDER BY a.submitted_at DESC
+    ORDER BY a.submitted_at DESC LIMIT 100
   `).all();
 
   const applications = (rawApps || []).map(a => {
