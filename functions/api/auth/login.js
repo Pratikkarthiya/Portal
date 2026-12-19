@@ -12,8 +12,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   const user = await env.DB.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').bind(String(email).trim()).first();
-  if (!user) {
-    return jsonResponse({ error: 'Invalid email or password' }, 401);
+  if (!user || String(user.password || '') !== String(password)) {
+    return jsonResponse({ error: 'Invalid Gmail or password.' }, 401);
   }
 
   const token = crypto.randomUUID();
