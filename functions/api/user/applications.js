@@ -139,14 +139,38 @@ export async function onRequestPost({ request, env }) {
     // PLAN TYPE 1: ONE-TIME PAYMENT (PAY EACH TIME / PER APPLICATION)
     // =========================================================
     if (paymentMode === 'one_time') {
-      if (!utrNumber || utrNumber.trim().length < 6) {
+      const hasValidUtr = Boolean(utrNumber && utrNumber.trim().length >= 6);
+      if (!hasValidUtr && !screenshotUrl) {
         return jsonResponse({
-          error: `Payment required: ₹${feePerApp.toFixed(2)} for this application. Please pay via UPI or enter your Bank UTR.`,
+          error: `Payment required: ₹${feePerApp.toFixed(2)} for this application. Please pay via UPI and enter your Bank UTR or upload a payment screenshot.`,
           requiresPayment: true,
           isOneTimePayment: true,
           amountDue: feePerApp,
           paymentMode: 'one_time'
         }, 400);
+      }
+
+      if (screenshotUrl && !hasValidUtr) {
+        const photoRef = 'PHOTO-' + Date.now();
+        const resPending = await env.DB.prepare(
+          `INSERT INTO applications 
+           (user_id, application_number, date_of_birth, app_password, state, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method) 
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 'UPI_SCREENSHOT_PENDING')`
+        ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, state, photoUrl, photoRef, screenshotUrl, feePerApp).run();
+
+        try {
+          await sendTelegramAlert(env, `🕒 <b>KP CYBER — ONE-TIME APPLICATION PENDING VERIFICATION!</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${candidateLabel}\n📝 <b>App Number:</b> <code>${escAppNum}</code>\n🎂 <b>DOB:</b> ${escDob}\n🔑 <b>Password:</b> <code>${escPass}</code>\n💵 <b>Fee:</b> ₹${feePerApp.toFixed(2)}\n🧾 <b>Ref:</b> <code>${photoRef}</code>\n📸 <b>Proof:</b> Payment screenshot uploaded (no UTR)\n⏰ <b>Time:</b> ${timeNow}\n🔗 <a href="https://kpcyber.in/admin">Open Admin Review</a>`);
+        } catch (e) {
+          console.error('Telegram onetime pending alert error:', e);
+        }
+
+        return jsonResponse({
+          success: true,
+          pendingPayment: true,
+          message: 'Application & payment screenshot submitted! Pending admin verification.',
+          isOneTimePayment: true,
+          applicationId: resPending.meta.last_row_id
+        });
       }
 
       const cleanUtr = utrNumber.trim();
