@@ -33,11 +33,12 @@ export async function onRequestPost({ request, env }) {
     if (existing) {
       return jsonResponse({ error: 'An account with this Gmail already exists. Please sign in.' }, 409);
     }
-
+let defaultFee = 50.00; try { const rateRow = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ?').bind('default_application_fee').first(); const parsedRate = parseFloat(rateRow?.value); if (Number.isFinite(parsedRate) && parsedRate > 0) defaultFee = parsedRate; } catch (e) {}
+    
     const insertRes = await env.DB.prepare(
       `INSERT INTO users (name, email, password, application_fee, ll_pdf_fee, payment_mode, telegram_chat_id)
-       VALUES (?, ?, ?, 200.00, 20.00, 'one_time', ?)`
-    ).bind(name, email, password, telegramChatId).run();
+       VALUES (?, ?, ?, ?, 20.00, 'one_time', ?)`
+    ).bind(name, email, password,defaultFee,  telegramChatId).run();
 
     const userId = insertRes.meta ? insertRes.meta.last_row_id : null;
     if (!userId) {
