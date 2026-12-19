@@ -671,11 +671,11 @@
         </a>
 
         <div style="background:rgba(255,255,255,0.65);border:1px solid var(--glass-border);border-radius:12px;padding:1rem;text-align:left;">
-          <div class="kp-step-pill">Step 2: Enter 12-Digit UTR</div>
+          <div class="kp-step-pill">Step 2: UTR or Screenshot required</div>
           <input type="text" id="manualUtrInput" placeholder="Enter 12-digit Bank UTR (e.g. 432109876543)" maxlength="20" style="width:100%;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid var(--glass-border);margin-bottom:0.75rem;font-size:0.9rem;font-weight:600;letter-spacing:0.5px;">
 
           <label style="font-weight:600;font-size:0.8rem;display:block;margin-bottom:0.3rem;color:var(--text-secondary);">
-            Screenshot / Receipt (Optional)
+            Screenshot / Receipt (UTR or Screenshot required)
           </label>
           <input type="file" id="paymentScreenshotInput" accept="image/*" style="width:100%;font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
 
@@ -775,12 +775,12 @@
 
         <div style="background:rgba(255,255,255,0.65);border:1px solid var(--glass-border);border-radius:12px;padding:1rem;text-align:left;">
           <label style="font-weight:700;font-size:0.84rem;display:block;margin-bottom:0.35rem;color:var(--text-main);">
-            Enter 12-Digit Bank UTR / Transaction ID *
+            Enter 12-Digit Bank UTR / Transaction ID (UTR or Screenshot required)
           </label>
           <input type="text" id="walletUtrInput" placeholder="e.g. 432109876543" maxlength="20" style="width:100%;padding:0.62rem 0.85rem;border-radius:8px;border:1px solid var(--glass-border);margin-bottom:0.75rem;font-size:0.9rem;font-weight:600;letter-spacing:0.5px;">
 
           <label style="font-weight:600;font-size:0.8rem;display:block;margin-bottom:0.3rem;color:var(--text-secondary);">
-            Screenshot / Receipt (Optional)
+            Screenshot / Receipt (UTR or Screenshot required)
           </label>
           <input type="file" id="walletReceiptInput" accept="image/*" style="width:100%;font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.8rem;">
 
@@ -1786,9 +1786,9 @@
     async function finalizeBatchSubmission() {
       if (!pendingFormData) return;
 
-      const utr = document.getElementById('manualUtrInput').value.trim();
-      if (!utr || utr.length < 6) {
-        alert('Please enter your 12-digit Bank UTR / Transaction Reference number from your payment receipt.');
+      const utr = document.getElementById('manualUtrInput').value.trim(); const screenshotFile = document.getElementById('paymentScreenshotInput').files[0];
+      if ((!utr || utr.length < 6) && !screenshotFile) {
+        alert('UTR or Screenshot required: Please enter your 12-digit Bank UTR or upload your payment screenshot.');
         document.getElementById('manualUtrInput').focus();
         return;
       }
@@ -1800,7 +1800,7 @@
 
       pendingFormData.set('utrNumber', utr);
 
-      const screenshotFile = document.getElementById('paymentScreenshotInput').files[0];
+      
       if (screenshotFile) {
         if (screenshotFile.size > 12 * 1024 * 1024) {
           alert('Receipt screenshot exceeds 10 MB limit. Please select an image under 10 MB.');
@@ -1840,9 +1840,9 @@
           showPaymentSuccessCelebration({
             amount: data.totalPaid || (userPaymentMode === 'one_time' ? singleFee : batchTotal),
             utr: utr,
-            title: data.isOneTimePayment ? 'Application Paid & Submitted!' : '5-Application Batch Submitted!',
-            tag: '⚡ PAYMENT SETTLED',
-            message: data.message || 'Your application and payment have been verified.'
+            title: data.pendingPayment ? 'Screenshot Submitted — Pending Verification' : (data.isOneTimePayment ? 'Application Paid & Submitted!' : '5-Application Batch Submitted!'),
+            tag: data.pendingPayment ? '🕒 PENDING ADMIN VERIFICATION' : '⚡ PAYMENT SETTLED',
+            message: data.message || (data.pendingPayment ? 'Application & payment screenshot submitted! Pending admin verification.' : 'Your application and payment have been verified.')
           });
         } else {
           alert(data.error || `Payment submission failed (HTTP ${res.status}). Please verify your UTR and retry.`);
@@ -2275,7 +2275,7 @@
 
     async function submitWalletTopup() {
       const amt = parseFloat(document.getElementById('customTopupInput').value) || 0;
-      const utr = document.getElementById('walletUtrInput').value.trim();
+      const utr = document.getElementById('walletUtrInput').value.trim(); const fileInput = document.getElementById('walletReceiptInput'); const hasReceiptFile = Boolean(fileInput && fileInput.files && fileInput.files[0]);
       const errBox = document.getElementById('walletTopupError');
       const confirmBtn = document.getElementById('confirmTopupBtn');
 
@@ -2287,8 +2287,8 @@
         return;
       }
 
-      if (!utr || utr.length < 6) {
-        errBox.textContent = 'Please enter your 12-digit Bank UTR / Transaction Reference ID.';
+      if ((!utr || utr.length < 6) && !hasReceiptFile) {
+        errBox.textContent = 'UTR or Screenshot required: Please enter your 12-digit Bank UTR or upload a payment screenshot.';
         errBox.style.display = 'block';
         document.getElementById('walletUtrInput').focus();
         return;
@@ -2301,7 +2301,7 @@
       formData.set('amount', amt);
       formData.set('utrNumber', utr);
 
-      const fileInput = document.getElementById('walletReceiptInput');
+      
       if (fileInput && fileInput.files && fileInput.files[0]) {
         confirmBtn.textContent = 'Compressing Receipt...';
         const optReceipt = await compressImage(fileInput.files[0], 850, 0.72);
@@ -2333,9 +2333,9 @@
           showPaymentSuccessCelebration({
             amount: amt,
             utr: utr,
-            title: 'Money Added to Wallet!',
-            tag: '⚡ TOP-UP SUCCESSFUL',
-            message: data.message || `₹${amt.toFixed(2)} has been credited to your prepaid wallet balance.`
+            title: data.pending ? 'Screenshot Submitted — Pending Verification' : 'Money Added to Wallet!',
+            tag: data.pending ? '🕒 PENDING ADMIN VERIFICATION' : '⚡ TOP-UP SUCCESSFUL',
+            message: data.message || (data.pending ? 'Payment screenshot submitted! Pending admin verification.' : `₹${amt.toFixed(2)} has been credited to your prepaid wallet balance.`)
           });
         } else {
           errBox.textContent = data.error || `Top-up failed (HTTP ${res.status}).`;
