@@ -43,11 +43,12 @@ export async function onRequestPost({ request, env }) {
     const applicationNumber = formData.get('applicationNumber');
     const dateOfBirth = formData.get('dateOfBirth');
     const appPassword = formData.get('appPassword');
+    const state = (formData.get('state') || '').toString().trim();
     const utrNumber = formData.get('utrNumber');
     const photo = formData.get('photo');
     const screenshot = formData.get('paymentScreenshot');
 
-    if (!applicationNumber || !dateOfBirth || !appPassword) {
+    if (!applicationNumber || !dateOfBirth || !appPassword || !state) {
       return jsonResponse({ error: 'Missing required application fields' }, 400);
     }
 
@@ -115,9 +116,9 @@ export async function onRequestPost({ request, env }) {
 
       const resW = await env.DB.prepare(
         `INSERT INTO applications 
-         (user_id, application_number, date_of_birth, app_password, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method, paid_at) 
-         VALUES (?, ?, ?, ?, ?, 'paid', 'WALLET-PAID', '', ?, 'WALLET_BALANCE', datetime("now"))`
-      ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, photoUrl, feePerApp).run();
+         (user_id, application_number, date_of_birth, app_password, state, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method, paid_at) 
+         VALUES (?, ?, ?, ?, ?, ?, 'paid', 'WALLET-PAID', '', ?, 'WALLET_BALANCE', datetime("now"))`
+      ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, state, photoUrl, feePerApp).run();
 
       try {
         await sendTelegramAlert(env, `🔔 <b>KP CYBER — APPLICATION SUBMITTED!</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${candidateLabel}\n📝 <b>App Number:</b> <code>${escAppNum}</code>\n🎂 <b>DOB:</b> ${escDob}\n🔑 <b>Password:</b> <code>${escPass}</code>\n💳 <b>Fee:</b> ₹${feePerApp.toFixed(2)} (⚡ Paid from Wallet)\n🏦 <b>Wallet Balance:</b> ₹${newBalance.toFixed(2)}\n⏰ <b>Time:</b> ${timeNow}\n🔗 <a href="https://kpcyber.in/admin">Open Admin Review</a>`);
@@ -191,9 +192,9 @@ export async function onRequestPost({ request, env }) {
 
       const res1 = await env.DB.prepare(
         `INSERT INTO applications 
-         (user_id, application_number, date_of_birth, app_password, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method, paid_at) 
-         VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'UPI_ONETIME_PAYMENT', datetime("now"))`
-      ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, photoUrl, cleanUtr, screenshotUrl, feePerApp).run();
+         (user_id, application_number, date_of_birth, app_password, state, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method, paid_at) 
+         VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'UPI_ONETIME_PAYMENT', datetime("now"))`
+      ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, state, photoUrl, cleanUtr, screenshotUrl, feePerApp).run();
 
       try {
         const escUtr = escapeTgHtml(cleanUtr);
@@ -264,9 +265,9 @@ export async function onRequestPost({ request, env }) {
 
       const res5 = await env.DB.prepare(
         `INSERT INTO applications 
-         (user_id, application_number, date_of_birth, app_password, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method, paid_at) 
-         VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'UPI_MANUAL_UTR_BATCH5', datetime("now"))`
-      ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, photoUrl, cleanUtr, screenshotUrl, feePerApp).run();
+         (user_id, application_number, date_of_birth, app_password, state, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method, paid_at) 
+         VALUES (?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'UPI_MANUAL_UTR_BATCH5', datetime("now"))`
+      ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, state, photoUrl, cleanUtr, screenshotUrl, feePerApp).run();
 
       if (unpaidApps && unpaidApps.length > 0) {
         for (const oldApp of unpaidApps) {
@@ -297,9 +298,9 @@ export async function onRequestPost({ request, env }) {
 
     const res = await env.DB.prepare(
       `INSERT INTO applications 
-       (user_id, application_number, date_of_birth, app_password, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method) 
-       VALUES (?, ?, ?, ?, ?, 'unpaid', 'PENDING_BATCH_OF_5', '', ?, 'NONE')`
-    ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, photoUrl, feePerApp).run();
+       (user_id, application_number, date_of_birth, app_password, state, photo_url, payment_status, payment_id, payment_screenshot_url, payment_amount, payment_method) 
+       VALUES (?, ?, ?, ?, ?, ?, 'unpaid', 'PENDING_BATCH_OF_5', '', ?, 'NONE')`
+    ).bind(session.user_id, applicationNumber, dateOfBirth, appPassword, state, photoUrl, feePerApp).run();
 
     const slotNumber = currentUnpaidCount + 1;
 
