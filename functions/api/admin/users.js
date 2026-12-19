@@ -38,7 +38,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'User with this email already exists' }, 409);
   }
 
-  const fee = parseFloat(applicationFee) > 0 ? parseFloat(applicationFee) : 200.00;
+  let fee = parseFloat(applicationFee); if (!Number.isFinite(fee) || fee <= 0) { fee = 50.00; try { const rateRow = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ?').bind('default_application_fee').first(); const parsedRate = parseFloat(rateRow?.value); if (Number.isFinite(parsedRate) && parsedRate > 0) fee = parsedRate; } catch (e) {} }
   const pdfFee = parseFloat(llPdfFee) >= 0 ? parseFloat(llPdfFee) : 20.00;
   const mode = paymentMode === 'batch' ? 'batch' : 'one_time';
   const tgChatId = telegramChatId ? String(telegramChatId).trim() : '';
