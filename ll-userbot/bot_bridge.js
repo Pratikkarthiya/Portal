@@ -98,8 +98,8 @@ function isProgressMessage(text) {
 
 function isErrorMessage(text) {
   const t = String(text || '').toLowerCase();
-  if (!t || isProgressMessage(t)) return false;
-  return /❌|no\s*record|not\s*found|invalid|failed|error|unavailable|expired|insufficient/.test(t);
+  if (!t) return false;
+  if (/(no\s*record|record\s*not\s*found|not\s*found|❌|invalid|failed|error|unavailable|expired|insufficient)/i.test(t)) return true; if (isProgressMessage(t)) return false; return false;
 }
 
 async function processRequest(client, botEntity, req) {
