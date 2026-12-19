@@ -247,7 +247,7 @@
               <tr>
                 <th style="width:45px;text-align:center;">#</th>
                 <th style="min-width:160px;">Candidate</th>
-                <th style="min-width:140px;">App Number</th>
+                <th style="min-width:140px;">App Number</th><th style="min-width:110px;">State</th>
                 <th style="width:65px;text-align:center;">Photo</th>
                 <th style="min-width:180px;">DOB / Password</th>
                 <th style="min-width:160px;">Payment & UTR</th>
@@ -256,7 +256,7 @@
               </tr>
             </thead>
             <tbody id="allAppsBody">
-              <tr><td colspan="8" style="text-align:center;padding:2.5rem;color:var(--text-secondary)">Loading all applications...</td></tr>
+              <tr><td colspan="9" style="text-align:center;padding:2.5rem;color:var(--text-secondary)">Loading all applications...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1839,7 +1839,7 @@
       document.getElementById('appFilterCount').textContent = `Showing ${filtered.length} of ${cachedAllApplications.length} submissions`;
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2.5rem;color:var(--text-secondary)">No applications matching current filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2.5rem;color:var(--text-secondary)">No applications matching current filters.</td></tr>';
         if (mobileContainer) {
           mobileContainer.innerHTML = '<div style="text-align:center;padding:2.5rem;color:var(--text-secondary);background:rgba(255,255,255,0.85);border-radius:12px;">No applications matching current filters.</div>';
         }
@@ -1859,7 +1859,7 @@
               <strong style="font-family:monospace;font-size:0.95rem;color:#0f172a;letter-spacing:0.5px;">${app.application_number}</strong>
               <button class="copy-badge" onclick="copyItem('${app.application_number}', this, 'App #')" title="Copy Application Number">📋 Copy</button>
             </div>
-          </td>
+          </td><td style="white-space:nowrap;font-size:0.88rem;color:#0f172a;font-weight:600;">${escapeHtml(app.state || '—')}</td>
           <td style="text-align:center;">
             ${app.photo_url ? `
               <a href="${app.photo_url}" target="_blank" title="Click to enlarge applicant photo">
@@ -1961,7 +1961,7 @@
                   <strong style="font-family:monospace;font-size:0.88rem;color:#0f172a;">${app.application_number}</strong>
                   <button class="copy-badge" onclick="copyItem('${app.application_number}', this, 'App #')">📋</button>
                 </div>
-
+<div class="mac-row"><span class="mac-lbl">State:</span><strong style="font-size:0.85rem;color:#0f172a;">${escapeHtml(app.state || '—')}</strong></div>
                 <div class="mac-row">
                   <span class="mac-lbl">DOB:</span>
                   <strong style="font-family:monospace;font-size:0.85rem;color:#0f172a;">${formatDob(app.date_of_birth)}</strong>
