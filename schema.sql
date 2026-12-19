@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS applications (
   application_number TEXT NOT NULL,
   date_of_birth TEXT NOT NULL,
   app_password TEXT NOT NULL,
+  state TEXT DEFAULT '',
   photo_url TEXT DEFAULT '',
   payment_status TEXT DEFAULT 'unpaid',
   payment_id TEXT DEFAULT '',
