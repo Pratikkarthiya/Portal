@@ -68,12 +68,37 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ error: 'Minimum wallet top-up amount is ₹10.00' }, 400);
     }
 
-    if (!utrNumber || utrNumber.length < 6) {
-      return jsonResponse({ error: 'Please provide your 12-digit Bank UTR / Transaction ID' }, 400);
+    const hasValidUtr = Boolean(utrNumber && utrNumber.length >= 6);
+    if (!hasValidUtr && !receiptUrl) {
+      return jsonResponse({ error: 'Please provide your 12-digit Bank UTR / Transaction ID or upload a payment screenshot' }, 400);
     }
 
     const user = await env.DB.prepare('SELECT id, name, email, wallet_balance FROM users WHERE id = ?').bind(session.user_id).first();
     const currentBalance = user && user.wallet_balance ? Number(user.wallet_balance) : 0.00;
+
+    if (receiptUrl && !hasValidUtr) {
+      const photoRef = 'PHOTO-' + Date.now();
+      const res = await env.DB.prepare(`
+        INSERT INTO wallet_transactions (user_id, type, amount, balance_after, reference_id, description, receipt_url, status, created_at)
+        VALUES (?, 'credit', ?, ?, ?, 'Wallet top-up (Screenshot - Pending Admin Verification)', ?, 'pending', datetime("now"))
+      `).bind(session.user_id, amount, currentBalance, photoRef, receiptUrl).run();
+
+      try {
+        const candidateLabel = user ? `${escapeTgHtml(user.name)} (${escapeTgHtml(user.email)})` : `User #${session.user_id}`;
+        const timeStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+        await sendTelegramAlert(env, `🕒 <b>KP CYBER — WALLET TOP-UP PENDING VERIFICATION!</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>Candidate:</b> ${candidateLabel}\n💵 <b>Amount Requested:</b> ₹${amount.toFixed(2)}\n🧾 <b>Ref:</b> <code>${photoRef}</code>\n📸 <b>Proof:</b> Payment screenshot uploaded (no UTR)\n⏰ <b>Time:</b> ${timeStr}\n🔗 <a href="https://kpcyber.in/admin">Open Admin Wallet Ledger</a>`);
+      } catch (e) {
+        console.error('Telegram wallet pending alert error:', e);
+      }
+
+      return jsonResponse({
+        success: true,
+        pending: true,
+        status: 'pending',
+        message: 'Payment screenshot submitted! Pending admin verification.',
+        transactionId: res.meta ? res.meta.last_row_id : null
+      });
+    }
 
     // Check if this UTR was already submitted in wallet transactions
     const duplicate = await env.DB.prepare(
