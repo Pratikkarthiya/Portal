@@ -19,6 +19,7 @@ REPLY_TIMEOUT = float(os.environ.get("REPLY_TIMEOUT_SEC", "45"))
 HEADERS = {"X-Worker-Key": LL_WORKER_SECRET}
 in_progress = set()
 cooldown_until = {}
+import re; ERROR_PATTERN = re.compile(r"(no\s*record|record\s*not\s*found|not\s*found|❌|invalid)", re.IGNORECASE)
 
 
 def fetch_pending_requests():
@@ -40,7 +41,11 @@ def upload_completed_pdf(request_id: int, app_no: str, pdf_bytes: bytes, filenam
     )
     res.raise_for_status()
     return res.json()
-
+def notify_bot_error(request_id: int, app_no: str, error_text: str):
+    try: 
+        requests.post(f"{PORTAL_URL}/api/worker/ll-pdf/complete", headers={**HEADERS, "Content-Type": "application/json"}, json={"action": "error_notify", "requestId": request_id, "applicationNumber": app_no, "errorText": error_text}, timeout=15)
+    except Exception as exc: print(f"[#{request_id}] Failed to notify bot error: {exc}")
+            
 
 async def process_request(client: TelegramClient, bot_entity, req: dict):
     req_id = req["id"]
@@ -62,11 +67,16 @@ async def process_request(client: TelegramClient, bot_entity, req: dict):
                 fname = msg.file.name if msg.file else ""
                 if mime == "application/pdf" or (fname and fname.lower().endswith(".pdf")):
                     pdf_future.set_result((msg, fname or f"{app_no}.pdf"))
-
+            if not pdf_future.done() and ERROR_PATTERN.search((getattr(msg, "message", None) or getattr(msg, "raw_text", None) or "").strip()): pdf_future.set_result(("__error__", (getattr(msg, "message", None) or getattr(msg, "raw_text", None) or "").strip()))
+                
         try:
             prompt_text = BOT_COMMAND_TEMPLATE.format(app_no=app_no)
             await client.send_message(bot_entity, prompt_text)
             msg, fname = await asyncio.wait_for(pdf_future, timeout=REPLY_TIMEOUT)
+            if msg == "__error__":
+                print(f"[#{req_id}] Bot error reply for {app_no}: {fname}")
+                notify_bot_error(req_id, app_no, fname)
+                cooldown_until[req_id] = time.time() + 300; return
             pdf_bytes = await client.download_media(msg, bytes)
             if not pdf_bytes:
                 raise RuntimeError("Downloaded PDF was empty")
