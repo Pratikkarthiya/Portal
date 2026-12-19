@@ -247,6 +247,7 @@
       <button class="ios-tab-btn" data-tab="apps" onclick="switchSection('apps')">📑 My Applications <span id="tabAppBadge" style="font-size:0.75rem;opacity:0.8;"></span></button>
       <button class="ios-tab-btn" data-tab="llpdf" onclick="switchSection('llpdf')">📄 LL PDF <span id="tabLlPdfBadge" style="font-size:0.75rem;opacity:0.8;"></span></button>
       <button class="ios-tab-btn" data-tab="wallet" onclick="switchSection('wallet')">💳 Wallet &amp; Payments</button>
+          <button class="ios-tab-btn" data-tab="support" onclick="switchSection('support')">💬 Help &amp; Support</button>
     </div>
 
     <!-- ========================================================
@@ -646,6 +647,47 @@
       </div>
     </div>
   </div>
+    <!-- ==========================================
+         SECTION 5: HELP & SUPPORT
+         ========================================== -->
+    <div class="dashboard-section" id="section-support">
+      <div class="glass-card" style="padding:1.5rem;margin-bottom:1.25rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+          <div>
+            <h2 style="font-size:1.2rem;margin:0;">💬 Help &amp; Support</h2>
+            <p style="margin:0.25rem 0 0;font-size:0.85rem;color:var(--text-secondary);">Send a message to Admin for help with applications, payments, LL PDF, or your account.</p>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="loadSupportMessages()">🔄 Refresh</button>
+        </div>
+
+        <form id="supportForm" onsubmit="submitSupportMessage(event)">
+          <div style="margin-bottom:0.9rem;">
+            <label for="supportSubject" style="display:block;font-size:0.84rem;font-weight:600;margin-bottom:0.35rem;">Subject</label>
+            <select id="supportSubject" style="width:100%;max-width:360px;padding:0.62rem 0.85rem;border-radius:10px;border:1px solid var(--border-color,rgba(0,0,0,0.14));background:var(--card-bg,#fff);color:var(--text-main);font-size:0.9rem;">
+              <option value="Application Issue">Application Issue</option>
+              <option value="Payment / Wallet">Payment / Wallet</option>
+              <option value="LL PDF">LL PDF</option>
+              <option value="Account / Login">Account / Login</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div style="margin-bottom:0.9rem;">
+            <label for="supportMessage" style="display:block;font-size:0.84rem;font-weight:600;margin-bottom:0.35rem;">Message</label>
+            <textarea id="supportMessage" rows="4" required minlength="3" placeholder="Describe your issue or question..." style="width:100%;padding:0.7rem 0.9rem;border-radius:10px;border:1px solid var(--border-color,rgba(0,0,0,0.14));background:var(--card-bg,#fff);color:var(--text-main);font-size:0.9rem;resize:vertical;"></textarea>
+          </div>
+          <div id="supportFeedback" style="display:none;padding:0.65rem 0.9rem;border-radius:10px;font-size:0.86rem;font-weight:600;margin-bottom:0.85rem;"></div>
+          <button type="submit" id="supportSubmitBtn" class="btn btn-primary" style="padding:0.65rem 1.25rem;font-size:0.9rem;">📩 Send Message</button>
+        </form>
+      </div>
+
+      <div class="glass-card" style="padding:1.5rem;">
+        <h3 style="font-size:1.05rem;margin:0 0 1rem;">My Support Messages</h3>
+        <div id="supportMessagesList">
+          <div style="text-align:center;padding:2rem;color:var(--text-secondary);font-size:0.9rem;">Loading messages...</div>
+        </div>
+      </div>
+    </div>
+
 
   <!-- YouPI-PG Glass Batch/One-Time Checkout Modal -->
   <div class="modal-overlay" id="youpiModalOverlay">
@@ -1068,7 +1110,10 @@
       if (sectionId === 'llpdf') {
         loadLlPdfRequests();
       }
-    }
+         if (sectionId === 'support') {
+        loadSupportMessages();
+      }
+     }
 
     function showPortalShutdownOverlay(msg) {
       const overlay = document.getElementById('portalShutdownOverlay');
@@ -2349,6 +2394,112 @@
         confirmBtn.textContent = '✅ Verify & Add Money to Wallet';
       }
     }
+    function escapeSupportHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadSupportMessages() {
+      const container = document.getElementById('supportMessagesList');
+      if (!container) return;
+      try {
+        const res = await fetch('/api/user/support');
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          container.innerHTML = `<div style="padding:1rem;color:var(--accent-red);font-size:0.88rem;">${escapeSupportHtml(data.error || 'Could not load messages.')}</div>`;
+          return;
+        }
+        const msgs = data.messages || [];
+        if (!msgs.length) {
+          container.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-secondary);font-size:0.9rem;">No support messages sent yet.</div>';
+          return;
+        }
+        container.innerHTML = msgs.map(m => {
+          const st = String(m.status || 'open').toLowerCase();
+          const badgeBg = st === 'replied' ? 'rgba(52,199,89,0.16)' : (st === 'closed' ? 'rgba(142,142,147,0.2)' : 'rgba(255,149,0,0.18)');
+          const badgeColor = st === 'replied' ? '#15803d' : (st === 'closed' ? '#475569' : '#b45309');
+          const createdStr = m.created_at ? new Date(m.created_at + (m.created_at.includes('Z') ? '' : 'Z')).toLocaleString('en-IN') : '';
+          const repliedStr = m.replied_at ? new Date(m.replied_at + (m.replied_at.includes('Z') ? '' : 'Z')).toLocaleString('en-IN') : '';
+          const replyHtml = m.admin_reply
+            ? `<div style="margin-top:0.75rem;padding:0.75rem 0.9rem;border-radius:10px;background:rgba(52,199,89,0.09);border-left:3px solid #22c55e;">
+                 <div style="font-size:0.78rem;font-weight:700;color:#15803d;margin-bottom:0.25rem;">Admin Reply${repliedStr ? ' · ' + escapeSupportHtml(repliedStr) : ''}</div>
+                 <div style="font-size:0.88rem;white-space:pre-wrap;color:var(--text-main);">${escapeSupportHtml(m.admin_reply)}</div>
+               </div>`
+            : `<div style="margin-top:0.55rem;font-size:0.8rem;color:var(--text-secondary);font-style:italic;">Waiting for Admin reply...</div>`;
+          return `
+            <div style="padding:1rem;border-radius:12px;border:1px solid var(--border-color,rgba(0,0,0,0.1));margin-bottom:0.85rem;background:rgba(255,255,255,0.55);">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.4rem;">
+                <strong style="font-size:0.94rem;">${escapeSupportHtml(m.subject || 'General Help')}</strong>
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                  <span style="font-size:0.75rem;font-weight:700;text-transform:uppercase;padding:0.2rem 0.55rem;border-radius:999px;background:${badgeBg};color:${badgeColor};">${escapeSupportHtml(st)}</span>
+                  <span style="font-size:0.78rem;color:var(--text-secondary);">${escapeSupportHtml(createdStr)}</span>
+                </div>
+              </div>
+              <div style="font-size:0.89rem;white-space:pre-wrap;color:var(--text-main);">${escapeSupportHtml(m.message)}</div>
+              ${replyHtml}
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div style="padding:1rem;color:var(--accent-red);font-size:0.88rem;">Network error loading messages.</div>`;
+      }
+    }
+
+    async function submitSupportMessage(e) {
+      e.preventDefault();
+      const subjectEl = document.getElementById('supportSubject');
+      const messageEl = document.getElementById('supportMessage');
+      const feedbackEl = document.getElementById('supportFeedback');
+      const btn = document.getElementById('supportSubmitBtn');
+
+      const subject = subjectEl ? subjectEl.value : 'General Help';
+      const message = messageEl ? messageEl.value.trim() : '';
+
+      feedbackEl.style.display = 'none';
+      if (message.length < 3) {
+        feedbackEl.textContent = 'Please enter a message of at least 3 characters.';
+        feedbackEl.style.background = 'rgba(239,68,68,0.12)';
+        feedbackEl.style.color = '#b91c1c';
+        feedbackEl.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      try {
+        const res = await fetch('/api/user/support', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subject, message })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          feedbackEl.textContent = data.message || 'Your help message has been sent! Admin will reply soon.';
+          feedbackEl.style.background = 'rgba(34,197,94,0.14)';
+          feedbackEl.style.color = '#15803d';
+          feedbackEl.style.display = 'block';
+          messageEl.value = '';
+          await loadSupportMessages();
+        } else {
+          feedbackEl.textContent = data.error || 'Failed to send message.';
+          feedbackEl.style.background = 'rgba(239,68,68,0.12)';
+          feedbackEl.style.color = '#b91c1c';
+          feedbackEl.style.display = 'block';
+        }
+      } catch (err) {
+        feedbackEl.textContent = 'Network error while sending message.';
+        feedbackEl.style.background = 'rgba(239,68,68,0.12)';
+        feedbackEl.style.color = '#b91c1c';
+        feedbackEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📩 Send Message';
+      }
+    }
+
 
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
