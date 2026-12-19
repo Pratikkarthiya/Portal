@@ -1895,7 +1895,7 @@
                   <button class="copy-badge" style="margin:0;padding:2px 7px;font-size:0.68rem;background:rgba(255,149,0,0.12);color:#b45309;border-color:rgba(255,149,0,0.3);" onclick="markAppPayment(${app.id}, 'unpaid', this)">↩️ Mark Unpaid</button>
                 </div>
               ` : `
-                <span class="badge badge-pending" style="font-size:0.72rem;padding:2px 8px;">⏳ Unpaid</span>
+                ${app.payment_status === 'pending' ? `<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-size:0.72rem;padding:2px 8px;">⏳ PAYMENT PENDING</span><div style="margin-top:4px;display:flex;gap:4px;"><button onclick="verifyAppPayment(${app.id}, 'approve')" style="background:#16a34a;color:#fff;border:none;border-radius:4px;padding:2px 7px;font-size:0.7rem;cursor:pointer;">Approve</button><button onclick="verifyAppPayment(${app.id}, 'reject')" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:2px 7px;font-size:0.7rem;cursor:pointer;">Reject</button></div>` : `<span class="badge badge-pending" style="font-size:0.72rem;padding:2px 8px;">⏳ Unpaid</span>`}
                 <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">Due on 5th App</div>
                 <div style="margin-top:4px;">
                   <button class="copy-badge" style="margin:0;padding:2px 8px;font-size:0.7rem;background:rgba(52,199,89,0.16);color:#15803d;border-color:rgba(52,199,89,0.35);font-weight:700;" onclick="markAppPayment(${app.id}, 'paid', this)">💳 Mark Paid</button>
@@ -1941,7 +1941,7 @@
                 ${app.reviewed_by ? `<span style="font-size:0.7rem;color:#5856d6;font-weight:700;">👤 By: ${String(app.reviewed_by).replace(/</g, '&lt;')}</span>` : ''}
                 ${app.payment_status === 'paid' ? 
                   '<span class="badge badge-approved" style="font-size:0.68rem;padding:2px 6px;">⚡ Paid</span>' : 
-                  '<span class="badge badge-pending" style="font-size:0.68rem;padding:2px 6px;">⏳ Unpaid</span>'
+                  app.payment_status === 'pending' ? '<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-size:0.68rem;padding:2px 6px;">⏳ PAYMENT PENDING</span><button onclick="verifyAppPayment(' + app.id + ', \'approve\')" style="background:#16a34a;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:0.66rem;cursor:pointer;margin-left:4px;">Approve</button><button onclick="verifyAppPayment(' + app.id + ', \'reject\')" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:0.66rem;cursor:pointer;margin-left:3px;">Reject</button>' : '<span class="badge badge-pending" style="font-size:0.68rem;padding:2px 6px;">⏳ Unpaid</span>'
                 }
               </div>
             </div>
@@ -2072,7 +2072,7 @@
           utr: t.reference_id || 'ADMIN-ADJUST',
           date: t.created_at,
           receiptUrl: t.receipt_url || '',
-          statusLabel: isCredit ? 'Wallet Credited' : 'Wallet Debited'
+          status: t.status || 'approved', statusLabel: t.status === 'pending' ? 'PENDING VERIFY' : t.status === 'rejected' ? 'Rejected' : (isCredit ? 'Wallet Credited' : 'Wallet Debited')
         });
       });
 
@@ -2317,7 +2317,7 @@
         let badgeClass = 'badge-approved';
         if (e.kind === 'wallet_topup') {
           amtColor = '#15803d';
-          badgeStyle = 'background:rgba(52,199,89,0.18);color:#15803d;';
+          badgeStyle = e.status === 'pending' ? 'background:#fef3c7;color:#92400e;border:1px solid #f59e0b;' : e.status === 'rejected' ? 'background:rgba(239,68,68,0.15);color:#dc2626;' : 'background:rgba(52,199,89,0.18);color:#15803d;';
         } else if (e.kind === 'wallet_usage') {
           amtColor = '#5856d6';
           badgeStyle = 'background:rgba(88,86,214,0.15);color:#5856d6;';
@@ -2327,7 +2327,7 @@
           badgeStyle = 'background:rgba(255,149,0,0.18);color:#b45309;';
         }
         let actionHtml = '<span style="color:var(--text-tertiary);font-size:0.75rem;">—</span>';
-        if (e.walletTxId) {
+        if (e.walletTxId && e.status === 'pending') { actionHtml = `<button onclick="verifyWalletPayment(${e.walletTxId}, 'approve')" style="background:#16a34a;color:#fff;border:none;border-radius:4px;padding:2px 8px;font-size:0.7rem;cursor:pointer;margin-right:4px;">Approve</button><button onclick="verifyWalletPayment(${e.walletTxId}, 'reject')" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:2px 8px;font-size:0.7rem;cursor:pointer;">Reject</button>`; } else if (e.walletTxId) {
           actionHtml = `<button class="btn btn-sm" onclick="deleteWalletTransaction(${e.walletTxId}, '${escapeQuotes(e.utr)}', ${e.kind === 'wallet_topup' ? e.totalAmount : 0})" style="background:rgba(255,59,48,0.12);color:#dc2626;border:1px solid rgba(255,59,48,0.25);font-weight:700;padding:0.25rem 0.55rem;font-size:0.72rem;">🗑️ Delete</button>`;
         } else if (e.kind === 'upi_app' && e.userId && e.utr) {
           actionHtml = `<button class="btn btn-sm" onclick="clearAppUtr(${e.userId}, '${escapeQuotes(e.utr)}')" style="background:rgba(255,59,48,0.12);color:#dc2626;border:1px solid rgba(255,59,48,0.25);font-weight:700;padding:0.25rem 0.55rem;font-size:0.72rem;">🗑️ Clear UTR</button>`;
@@ -2371,7 +2371,7 @@
       }
     }
 
-    async function deleteWalletTransaction(id, utr, reverseAmt) {
+    async function verifyWalletPayment(id, action) { if (!confirm(`${action === 'approve' ? 'Approve' : 'Reject'} this pending wallet payment?`)) return; try { const res = await fetch(`/api/admin/wallet-transactions/${id}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }); const data = await res.json().catch(() => ({})); if (res.ok && data.success) { await Promise.all([loadUsers(), loadWalletTransactions(), loadBankEvents()]); } else { alert(data.error || 'Failed to verify wallet payment.'); } } catch (err) { alert('Error: ' + err.message); } } async function verifyAppPayment(id, action) { if (!confirm(`${action === 'approve' ? 'Approve' : 'Reject'} this pending application payment?`)) return; try { const res = await fetch(`/api/admin/applications/${id}/verify-payment`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }); const data = await res.json().catch(() => ({})); if (res.ok && data.success) { if (typeof loadApplications === 'function') await loadApplications(); else location.reload(); } else { alert(data.error || 'Failed to verify application payment.'); } } catch (err) { alert('Error: ' + err.message); } } async function deleteWalletTransaction(id, utr, reverseAmt) {
       const warn = reverseAmt > 0
         ? `\n\nNote: ₹${Number(reverseAmt).toFixed(2)} will also be deducted back from the candidate's wallet balance.`
         : '';
