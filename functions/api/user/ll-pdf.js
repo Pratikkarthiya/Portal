@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   ).bind(session.user_id).first();
 
   const { results: requests } = await env.DB.prepare(
-    'SELECT id, application_number, fee_amount, status, pdf_url, admin_remarks, created_at, completed_at FROM ll_pdf_requests WHERE user_id = ? ORDER BY id DESC'
+    'SELECT id, application_number, fee_amount, status, pdf_url, admin_remarks, created_at, completed_at FROM ll_pdf_requests WHERE user_id = ? ORDER BY id DESC LIMIT 100'
   ).bind(session.user_id).all();
 
   return jsonResponse({
