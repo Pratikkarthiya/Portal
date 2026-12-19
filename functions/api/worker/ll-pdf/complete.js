@@ -32,6 +32,43 @@ export async function onRequestPost({ request, env }) {
     if (body.action === 'error_notify') {
       const appNo = String(body.applicationNumber || '').trim();
       const errTxt = String(body.errorText || 'Bot returned an error').trim();
+if (/record\s*not\s*found/i.test(String(body.errorText || ''))) {
+let existing = null;
+if (body.requestId) {
+existing = await env.DB.prepare('SELECT id, user_id, application_number, fee_amount, status FROM ll_pdf_requests WHERE id = ?').bind(body.requestId).first();
+} else if (appNo) {
+existing = await env.DB.prepare("SELECT id, user_id, application_number, fee_amount, status FROM ll_pdf_requests WHERE application_number = ? AND status = 'pending' ORDER BY id ASC LIMIT 1").bind(appNo).first();
+}
+let refundedAmount = 0;
+let autoRejected = false;
+if (existing) {
+const adminRemarks = 'Record not found (auto-rejected): ' + errTxt;
+const result = await env.DB.prepare("UPDATE ll_pdf_requests SET status = 'rejected', admin_remarks = ?, completed_at = datetime('now') WHERE id = ? AND status = 'pending'").bind(adminRemarks, existing.id).run();
+if (result.meta && result.meta.changes > 0) {
+autoRejected = true;
+if (Number(existing.fee_amount) > 0) {
+const userRow = await env.DB.prepare('SELECT wallet_balance FROM users WHERE id = ?').bind(existing.user_id).first();
+const curBal = Number(userRow ? userRow.wallet_balance : 0);
+const newBal = curBal + Number(existing.fee_amount);
+await env.DB.prepare('UPDATE users SET wallet_balance = ? WHERE id = ?').bind(newBal, existing.user_id).run();
+await env.DB.prepare("INSERT INTO wallet_transactions (user_id, amount, type, description, status) VALUES (?, ?, 'credit', ?, 'approved')").bind(existing.user_id, Number(existing.fee_amount), `Refund: LL PDF #${existing.application_number} Rejected (Record Not Found)`).run();
+refundedAmount = Number(existing.fee_amount);
+}
+try {
+const customer = await env.DB.prepare('SELECT name, telegram_chat_id FROM users WHERE id = ?').bind(existing.user_id).first();
+if (customer && customer.telegram_chat_id) {
+const refundLine = refundedAmount > 0 ? `\nRefunded: Rs. ${refundedAmount} to your wallet` : '';
+await sendTelegramToChat(env, customer.telegram_chat_id, `<b>KP CYBER - LL PDF REQUEST REJECTED</b>\nApp Number: <code>${escapeTgHtml(existing.application_number)}</code>\nReason: ${escapeTgHtml(errTxt)}${refundLine}`);
+}
+} catch (e) {}
+}
+}
+try {
+const refundNote = refundedAmount > 0 ? `\nRefunded: Rs. ${refundedAmount}` : '';
+await sendTelegramAlert(env, `<b>KP CYBER - LL PDF AUTO-REJECTED</b>\nApp Number: <code>${escapeTgHtml(appNo || (existing ? existing.application_number : ''))}</code>\nBot Reply: ${escapeTgHtml(errTxt)}\nStatus: ${autoRejected ? 'AUTO-REJECTED' : 'Already processed or not pending'}${refundNote}`);
+} catch (e) {}
+return jsonResponse({ success: true, notified: true, rejected: true, refundedAmount });
+}
       try {
         await sendTelegramAlert(
           env,
