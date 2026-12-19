@@ -17,7 +17,7 @@ export async function onRequestGet({ request, env }) {
     }
   } catch (e) {}
 
-  return jsonResponse({ defaultApplicationFee });
+  return jsonResponse({ success: true, rate: defaultApplicationFee, defaultRate: defaultApplicationFee, defaultApplicationFee });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -27,7 +27,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const rate = parseFloat(body.defaultApplicationFee);
+  const rate = parseFloat(body.rate ?? body.defaultRate ?? body.defaultApplicationFee);
   if (!Number.isFinite(rate) || rate <= 0) {
     return jsonResponse({ error: 'Please enter a valid positive number greater than 0.' }, 400);
   }
@@ -37,5 +37,5 @@ export async function onRequestPost({ request, env }) {
     'INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, datetime("now")) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
   ).bind('default_application_fee', value).run();
 
-  return jsonResponse({ success: true, defaultApplicationFee: parseFloat(value) });
+  return jsonResponse({ success: true, rate: parseFloat(value), defaultRate: parseFloat(value), defaultApplicationFee: parseFloat(value) });
 }
