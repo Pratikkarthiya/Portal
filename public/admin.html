@@ -986,7 +986,7 @@
       if (adminAutoSyncTimer) clearInterval(adminAutoSyncTimer);
       adminAutoSyncTimer = setInterval(() => {
         if (!document.hidden) runAdminAutoSync(false);
-      }, 8000);
+      }, 60000);
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) runAdminAutoSync(false);
       });
@@ -999,7 +999,7 @@
       if (pill && manual) pill.textContent = '🔄 Syncing...';
 
       try {
-        await Promise.all([
+        if (manual) { await Promise.all([
           loadStats(),
           syncAdminUsersIfChanged(),
           syncAdminAppsIfChanged(),
@@ -1009,11 +1009,11 @@
           loadShutdownStatus(),
           loadRegistrationStatus(),
           loadNoticeStatus()
-        ]);
+        ]); } else { const activeSec = document.querySelector('.dashboard-section.active'); const activeId = activeSec ? activeSec.id : 'admin-section-overview'; const tasks = [loadStats()]; if (activeId === 'admin-section-users') tasks.push(syncAdminUsersIfChanged()); else if (activeId === 'admin-section-applications') tasks.push(syncAdminAppsIfChanged()); else if (activeId === 'admin-section-payments') tasks.push(syncAdminWalletIfChanged(), syncAdminBankIfChanged()); else if (activeId === 'admin-section-llpdf') tasks.push(syncAdminLlPdfIfChanged()); await Promise.all(tasks); }
         if (pill) {
           const nowStr = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit' });
           pill.textContent = '🟢 Live';
-          pill.title = `Last synced: ${nowStr} (auto-syncs every 8s)`;
+          pill.title = `Last synced: ${nowStr} (auto-syncs every 60s)`;
         }
       } catch (e) {
         if (pill) pill.textContent = '🟡 Sync';
