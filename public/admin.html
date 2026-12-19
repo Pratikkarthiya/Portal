@@ -165,7 +165,7 @@
           <button class="btn btn-primary" onclick="openTelegramSettingsModal()" style="width:100%;background:linear-gradient(135deg,#229ED9 0%,#0088cc 100%);color:white;box-shadow:none;">
             ⚙️ Configure Telegram Bot
           </button>
-        </div>
+        </div> <div class="profile-card"><h4><span>💰</span> Default Application Rate (₹)</h4><p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.75rem;">Default fee per application pre-filled when provisioning new user accounts.</p><div style="display:flex;gap:0.5rem;align-items:center;"><input type="number" id="defaultRateInput" min="1" step="0.5" value="50.00" placeholder="50.00" style="flex:1;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-weight:600;"><button type="button" class="btn btn-primary" id="saveDefaultRateBtn" onclick="saveDefaultRate()" style="background:linear-gradient(135deg,#34c759 0%,#28a745 100%);color:white;box-shadow:none;white-space:nowrap;">💾 Save</button></div><div id="defaultRateStatus" style="font-size:0.8rem;margin-top:0.5rem;font-weight:600;color:var(--text-secondary);"></div></div>
       </div>
     </div>
 
@@ -974,7 +974,7 @@
         window.location.href = '/admin/login';
         return;
       }
-      Promise.all([loadStats(), loadUsers(), loadAllApplications(), loadWalletTransactions(), loadBankEvents(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings()]);
+      Promise.all([loadStats(), loadUsers(), loadAllApplications(), loadWalletTransactions(), loadBankEvents(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings(), loadDefaultRate()]);
       startAdminAutoSync();
     });
 
@@ -1566,7 +1566,7 @@
       }
     }
 
-    async function loadOperators() {
+    let currentDefaultRate = 50.00; async function loadDefaultRate() { const statusEl = document.getElementById('defaultRateStatus'); try { const res = await fetch('/api/admin/settings/default-rate'); const data = await res.json(); if (res.ok && data.success) { const parsed = parseFloat(data.rate ?? data.defaultRate ?? data.settings?.defaultRate ?? 50); currentDefaultRate = Number.isFinite(parsed) && parsed > 0 ? parsed : 50.00; const drInp = document.getElementById('defaultRateInput'); if (drInp) drInp.value = currentDefaultRate.toFixed(2); const feeInp = document.getElementById('createAppFeeInput'); if (feeInp) { feeInp.value = currentDefaultRate.toFixed(2); updateCreateBatchPreview(currentDefaultRate); } if (statusEl) { statusEl.style.color = 'var(--text-secondary)'; statusEl.textContent = `Current default: ₹${currentDefaultRate.toFixed(2)}`; } } } catch (e) { if (statusEl) { statusEl.style.color = '#ff3b30'; statusEl.textContent = 'Failed to load default rate (using ₹50.00 fallback).'; } } } async function saveDefaultRate() { const btn = document.getElementById('saveDefaultRateBtn'); const inp = document.getElementById('defaultRateInput'); const statusEl = document.getElementById('defaultRateStatus'); const rate = parseFloat(inp ? inp.value : ''); if (!Number.isFinite(rate) || rate < 1) { if (statusEl) { statusEl.style.color = '#ff3b30'; statusEl.textContent = 'Please enter a valid rate (at least ₹1.00).'; } return; } btn.disabled = true; btn.textContent = 'Saving...'; try { const res = await fetch('/api/admin/settings/default-rate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rate }) }); const data = await res.json(); if (res.ok && data.success) { const saved = parseFloat(data.rate ?? data.defaultRate ?? rate); currentDefaultRate = Number.isFinite(saved) && saved > 0 ? saved : rate; if (inp) inp.value = currentDefaultRate.toFixed(2); const feeInp = document.getElementById('createAppFeeInput'); if (feeInp) { feeInp.value = currentDefaultRate.toFixed(2); updateCreateBatchPreview(currentDefaultRate); } if (statusEl) { statusEl.style.color = '#28a745'; statusEl.textContent = data.message || `Saved! Default rate: ₹${currentDefaultRate.toFixed(2)}`; } } else { if (statusEl) { statusEl.style.color = '#ff3b30'; statusEl.textContent = data.error || 'Failed to save default rate.'; } } } catch (err) { if (statusEl) { statusEl.style.color = '#ff3b30'; statusEl.textContent = 'Error: ' + err.message; } } finally { btn.disabled = false; btn.textContent = '💾 Save'; } } async function loadOperators() {
       const wrap = document.getElementById('operatorsListWrap');
       try {
         const res = await fetch('/api/admin/operators');
@@ -2645,7 +2645,7 @@
 
     function openCreateUserModal() {
       document.getElementById('createUserForm').reset();
-      updateCreateBatchPreview(50);
+      const feeInp = document.getElementById('createAppFeeInput'); if (feeInp) feeInp.value = currentDefaultRate.toFixed(2); updateCreateBatchPreview(currentDefaultRate);
       document.getElementById('createUserError').classList.remove('show');
       document.getElementById('createUserSuccess').classList.remove('show');
       document.getElementById('createUserModalOverlay').classList.add('active');
