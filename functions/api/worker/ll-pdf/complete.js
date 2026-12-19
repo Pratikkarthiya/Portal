@@ -32,7 +32,7 @@ export async function onRequestPost({ request, env }) {
     if (body.action === 'error_notify') {
       const appNo = String(body.applicationNumber || '').trim();
       const errTxt = String(body.errorText || 'Bot returned an error').trim();
-if (/record\s*not\s*found/i.test(String(body.errorText || ''))) {
+if (/(no\s*record|record\s*not\s*found|not\s*found)/i.test(String(body.errorText || ''))) {
 let existing = null;
 if (body.requestId) {
 existing = await env.DB.prepare('SELECT id, user_id, application_number, fee_amount, status FROM ll_pdf_requests WHERE id = ?').bind(body.requestId).first();
