@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   ).bind(session.user_id).first();
 
   const { results: transactions } = await env.DB.prepare(
-    'SELECT id, type, amount, balance_after, reference_id, description, receipt_url, status, created_at FROM wallet_transactions WHERE user_id = ? ORDER BY id DESC'
+    'SELECT id, type, amount, balance_after, reference_id, description, receipt_url, status, created_at FROM wallet_transactions WHERE user_id = ? ORDER BY id DESC LIMIT 100'
   ).bind(session.user_id).all();
 
   return jsonResponse({
