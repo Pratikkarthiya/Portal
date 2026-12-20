@@ -40,6 +40,11 @@ async function handleUpdate(request, env) {
     return jsonResponse({ error: 'Support message not found' }, 404);
   }
 
+  if (status === 'closed') {
+    await env.DB.prepare('DELETE FROM support_messages WHERE id = ?').bind(id).run();
+    return jsonResponse({ success: true, deleted: true, id });
+  }
+
   const nextReply = adminReply !== null ? adminReply : (existing.admin_reply || '');
   if (!status || !['open', 'replied', 'closed'].includes(status)) {
     status = nextReply ? 'replied' : existing.status || 'open';
