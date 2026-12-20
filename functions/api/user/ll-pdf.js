@@ -40,6 +40,9 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ error: 'Please enter a valid Application Number' }, 400);
     }
 
+    const appRow = await env.DB.prepare('SELECT id, status FROM applications WHERE user_id = ? AND application_number = ? ORDER BY id DESC LIMIT 1').bind(session.user_id, applicationNumber).first();
+    if (!appRow || String(appRow.status || '').toLowerCase() !== 'approved') { return jsonResponse({ error: 'Only approved applications can be submitted for LL PDF.' }, 400); }
+    
     const user = await env.DB.prepare(
       'SELECT id, name, email, ll_pdf_fee, wallet_balance FROM users WHERE id = ?'
     ).bind(session.user_id).first();
