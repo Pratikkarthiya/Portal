@@ -44,7 +44,8 @@ export async function onRequestPost({ request, env }) {
     whereClause += ' AND status = ?';
     params.push(status);
   }
-
+  whereClause += " AND payment_status = 'paid'";
+  
   try {
     if (env.UPLOADS) {
       const { results: rows } = await env.DB.prepare(
@@ -72,6 +73,7 @@ export async function onRequestPost({ request, env }) {
     success: true,
     deleted: result.meta ? result.meta.changes : 0,
     mode,
-    value
+    value,
+    paidOnly: true
   });
 }
