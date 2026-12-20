@@ -233,7 +233,7 @@
 
 <!-- Bulk Delete Bar (Day Wise / Month Wise) -->
 <div id="bulkDeleteBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;padding:0.65rem 0.9rem;margin-bottom:0.85rem;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);border-radius:10px;">
-<span style="font-weight:700;font-size:0.82rem;color:#ef4444;white-space:nowrap;">Bulk Delete:</span>
+<span style="font-weight:700;font-size:0.82rem;color:#ef4444;white-space:nowrap;">Bulk Delete (Paid Only):</span><span style="font-size:0.75rem;color:#fca5a5;">(Only PAID applications will be deleted; unpaid applications are protected and skipped)</span>
 <select id="bulkDelMode" onchange="toggleBulkDeleteMode()" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
 <option value="day">Day Wise</option>
 <option value="month">Month Wise</option>
@@ -3514,7 +3514,7 @@ async function bulkDeleteApplications() {
 
   const label = mode === 'day' ? `date ${value}` : `month ${value}`;
   const statusLabel = status === 'all' ? 'All Statuses' : status;
-  if (!confirm(`Are you sure you want to permanently delete all applications for ${label} (Status: ${statusLabel})? This cannot be undone.`)) {
+  if (!confirm(`Are you sure you want to permanently delete ONLY PAID applications for ${label} (Status: ${statusLabel})? Unpaid applications are protected and skipped. This cannot be undone.`)) {
     return;
   }
 
