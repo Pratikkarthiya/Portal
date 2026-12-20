@@ -379,7 +379,24 @@
           🔄 Refresh LL PDFs
         </button>
       </div>
-
+      <!-- Bulk Delete Bar for LL PDF (Day Wise / Month Wise) -->
+      <div id="llpdfBulkDeleteBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;padding:0.65rem 0.9rem;margin-bottom:0.85rem;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);border-radius:10px;">
+        <span style="font-weight:700;font-size:0.82rem;color:#ef4444;white-space:nowrap;">Bulk Delete:</span>
+        <select id="llpdfBulkDelMode" onchange="toggleLlPdfBulkDeleteMode()" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+          <option value="day">Day Wise</option>
+          <option value="month">Month Wise</option>
+        </select>
+        <input type="date" id="llpdfBulkDelDate" style="padding:0.32rem 0.5rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+        <input type="month" id="llpdfBulkDelMonth" style="display:none;padding:0.32rem 0.5rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+        <select id="llpdfBulkDelStatus" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+          <option value="all">All Statuses</option>
+          <option value="completed">Completed</option>
+          <option value="rejected">Rejected</option>
+          <option value="pending">Pending</option>
+        </select>
+        <button type="button" onclick="bulkDeleteLlPdf()" style="padding:0.38rem 0.85rem;border-radius:6px;border:none;background:#dc2626;color:#fff;font-weight:600;font-size:0.8rem;cursor:pointer;">Delete</button>
+      </div>
+      
       <div class="users-table-wrapper">
         <div class="table-scroll-container">
           <table>
@@ -3537,6 +3554,48 @@ async function bulkDeleteApplications() {
   }
 }
 
+function toggleLlPdfBulkDeleteMode() {
+  const mode = document.getElementById('llpdfBulkDelMode').value;
+  document.getElementById('llpdfBulkDelDate').style.display = mode === 'day' ? '' : 'none';
+  document.getElementById('llpdfBulkDelMonth').style.display = mode === 'month' ? '' : 'none';
+}
+
+async function bulkDeleteLlPdf() {
+  const mode = document.getElementById('llpdfBulkDelMode').value;
+  const value = mode === 'day'
+    ? document.getElementById('llpdfBulkDelDate').value
+    : document.getElementById('llpdfBulkDelMonth').value;
+  const status = document.getElementById('llpdfBulkDelStatus').value;
+
+  if (!value) {
+    alert(mode === 'day' ? 'Please select a date.' : 'Please select a month.');
+    return;
+  }
+
+  const label = mode === 'day' ? `date ${value}` : `month ${value}`;
+  const statusLabel = status === 'all' ? 'All Statuses' : status;
+  if (!confirm(`Are you sure you want to permanently delete LL PDF requests for ${label} (Status: ${statusLabel})? Pending requests will NOT be auto-refunded. This cannot be undone.`)) {
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/admin/ll-pdf/bulk-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, value, status })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      alert(`Deleted ${data.deleted} LL PDF request(s) for ${value} (${statusLabel}).`);
+      if (typeof loadAdminLlPdfRequests === 'function') loadAdminLlPdfRequests();
+    } else {
+      alert(data.error || 'Failed to bulk delete LL PDF requests.');
+    }
+  } catch (err) {
+    alert('Network error: ' + err.message);
+  }
+}
+    
 
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
