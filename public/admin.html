@@ -3492,6 +3492,9 @@
     }
 
     async function saveAdminSupportReply(id, status) {
+      if (status === 'closed' && !confirm('Mark this support message as closed and delete it permanently?')) {
+        return;
+      }
       const replyEl = document.getElementById(`adminSupportReply-${id}`);
       const admin_reply = replyEl ? replyEl.value.trim() : '';
       try {
@@ -3503,6 +3506,9 @@
         const data = await res.json();
         if (res.ok && data.success) {
           await loadAdminSupportMessages();
+          if (status === 'closed' || data.deleted) {
+            alert('Support message closed and deleted permanently.');
+          }
         } else {
           alert(data.error || 'Failed to update support message.');
         }
