@@ -167,7 +167,20 @@
             ⚙️ Configure Telegram Bot
           </button>
         </div> <div class="profile-card"><h4><span>💰</span> Default Application Rate (₹)</h4><p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.75rem;">Default fee per application pre-filled when provisioning new user accounts.</p><div style="display:flex;gap:0.5rem;align-items:center;"><input type="number" id="defaultRateInput" min="1" step="0.5" value="50.00" placeholder="50.00" style="flex:1;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-weight:600;"><button type="button" class="btn btn-primary" id="saveDefaultRateBtn" onclick="saveDefaultRate()" style="background:linear-gradient(135deg,#34c759 0%,#28a745 100%);color:white;box-shadow:none;white-space:nowrap;">💾 Save</button></div><div id="defaultRateStatus" style="font-size:0.8rem;margin-top:0.5rem;font-weight:600;color:var(--text-secondary);"></div></div>
-      </div>
+              <div class="profile-card">
+          <h4><span>🔗</span> Application Webhook / Custom API</h4>
+          <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.75rem;">Send submitted application events (without app password) to your own outgoing HTTP/HTTPS webhook URL.</p>
+          <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;font-weight:600;margin-bottom:0.65rem;cursor:pointer;">
+            <input type="checkbox" id="webhookEnabled"> Enable Outgoing Webhook
+          </label>
+          <div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:0.65rem;">
+            <input type="url" id="webhookUrlInput" placeholder="https://your-backend.example.com/webhook" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;">
+            <input type="password" id="webhookKeyInput" placeholder="Optional API Key (X-Webhook-Key)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;">
+          </div>
+          <button type="button" class="btn btn-primary" id="saveWebhookBtn" onclick="saveWebhookSettings()" style="width:100%;background:linear-gradient(135deg,#007aff 0%,#0055cc 100%);color:white;box-shadow:none;">💾 Save Webhook Settings</button>
+          <div id="webhookStatus" style="font-size:0.8rem;margin-top:0.5rem;font-weight:600;color:var(--text-secondary);"></div>
+        </div>
+</div>
     </div>
 
     <!-- ========================================================
@@ -1031,7 +1044,81 @@
       }
       Promise.all([loadStats(), loadUsers(), loadAllApplications(), loadWalletTransactions(), loadBankEvents(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings(), loadDefaultRate()]);
       startAdminAutoSync();
+      loadWebhookSettings();
     });
+
+    async function loadWebhookSettings() {
+      const statusEl = document.getElementById('webhookStatus');
+      try {
+        const res = await fetch('/api/admin/settings/webhook');
+        const data = await res.json();
+        if (!res.ok || !data.success) return;
+        const enabledEl = document.getElementById('webhookEnabled');
+        const urlEl = document.getElementById('webhookUrlInput');
+        const keyEl = document.getElementById('webhookKeyInput');
+        if (enabledEl) enabledEl.checked = !!data.enabled;
+        if (urlEl) urlEl.value = data.url || '';
+        if (keyEl) {
+          keyEl.value = '';
+          keyEl.placeholder = data.hasKey ? 'API key saved (enter new key to replace)' : 'Optional API Key (X-Webhook-Key)';
+        }
+        if (statusEl) {
+          statusEl.textContent = data.enabled ? 'Webhook is currently enabled.' : 'Webhook is disabled.';
+          statusEl.style.color = data.enabled ? '#28a745' : 'var(--text-secondary)';
+        }
+      } catch (e) {
+        if (statusEl) {
+          statusEl.textContent = 'Failed to load webhook settings.';
+          statusEl.style.color = '#d93025';
+        }
+      }
+    }
+
+    async function saveWebhookSettings() {
+      const btn = document.getElementById('saveWebhookBtn');
+      const statusEl = document.getElementById('webhookStatus');
+      const enabled = !!document.getElementById('webhookEnabled')?.checked;
+      const url = (document.getElementById('webhookUrlInput')?.value || '').trim();
+      const apiKey = (document.getElementById('webhookKeyInput')?.value || '').trim();
+
+      if (btn) btn.disabled = true;
+      if (statusEl) {
+        statusEl.textContent = 'Saving...';
+        statusEl.style.color = 'var(--text-secondary)';
+      }
+
+      try {
+        const res = await fetch('/api/admin/settings/webhook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled, url, apiKey })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          if (statusEl) {
+            statusEl.textContent = data.error || 'Failed to save webhook settings.';
+            statusEl.style.color = '#d93025';
+          }
+          return;
+        }
+        const keyEl = document.getElementById('webhookKeyInput');
+        if (keyEl && apiKey) {
+          keyEl.value = '';
+          keyEl.placeholder = 'API key saved (enter new key to replace)';
+        }
+        if (statusEl) {
+          statusEl.textContent = data.enabled ? 'Webhook settings saved & enabled.' : 'Webhook settings saved (disabled).';
+          statusEl.style.color = '#28a745';
+        }
+      } catch (e) {
+        if (statusEl) {
+          statusEl.textContent = 'Network error while saving webhook settings.';
+          statusEl.style.color = '#d93025';
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
 
     let adminAutoSyncTimer = null;
     let adminSyncInFlight = false;
