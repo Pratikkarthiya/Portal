@@ -171,11 +171,11 @@
           <h4><span>🔗</span> Application Webhook / Custom API</h4>
           <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.75rem;">Send submitted application events (without app password) to your own outgoing HTTP/HTTPS webhook URL.</p>
           <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;font-weight:600;margin-bottom:0.65rem;cursor:pointer;">
-            <input type="checkbox" id="webhookEnabled"> Enable Outgoing Webhook
+            <input type="checkbox" id="webhookEnabled"> Enable Submit Application API
           </label>
           <div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:0.65rem;">
             <input type="url" id="webhookUrlInput" placeholder="https://your-backend.example.com/webhook" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;">
-            <input type="password" id="webhookKeyInput" placeholder="Optional API Key (X-Webhook-Key)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-top:0.25rem;">Status Check API</label> <input type="url" id="webhookStatusUrlInput" placeholder="Status Check API URL (http/https)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <input type="password" id="webhookStatusKeyInput" placeholder="Optional Status API Key (X-Webhook-Key)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-top:0.25rem;">Approval Screenshot API</label> <input type="url" id="webhookScreenshotUrlInput" placeholder="Approval Screenshot API URL (http/https)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <input type="password" id="webhookScreenshotKeyInput" placeholder="Optional Screenshot API Key (X-Webhook-Key)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;">
+            <input type="password" id="webhookKeyInput" placeholder="Optional API Key (X-Webhook-Key)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;font-weight:600;margin-top:0.35rem;cursor:pointer;"><input type="checkbox" id="webhookStatusEnabled"> Enable Status Check API</label> <input type="url" id="webhookStatusUrlInput" placeholder="Status Check API URL (http/https)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <input type="password" id="webhookStatusKeyInput" placeholder="Optional Status API Key (X-Webhook-Key)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;font-weight:600;margin-top:0.35rem;cursor:pointer;"><input type="checkbox" id="webhookScreenshotEnabled"> Enable Approval Screenshot API</label> <input type="url" id="webhookScreenshotUrlInput" placeholder="Approval Screenshot API URL (http/https)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;"> <input type="password" id="webhookScreenshotKeyInput" placeholder="Optional Screenshot API Key (X-Webhook-Key)" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--glass-border);font-size:0.85rem;">
           </div>
           <button type="button" class="btn btn-primary" id="saveWebhookBtn" onclick="saveWebhookSettings()" style="width:100%;background:linear-gradient(135deg,#007aff 0%,#0055cc 100%);color:white;box-shadow:none;">💾 Save Webhook Settings</button>
           <div id="webhookStatus" style="font-size:0.8rem;margin-top:0.5rem;font-weight:600;color:var(--text-secondary);"></div>
@@ -1056,7 +1056,7 @@
         const enabledEl = document.getElementById('webhookEnabled');
         const urlEl = document.getElementById('webhookUrlInput');
         const keyEl = document.getElementById('webhookKeyInput');
-        if (enabledEl) enabledEl.checked = !!data.enabled;
+        if (enabledEl) enabledEl.checked = !!data.enabled; const statusEnabledEl = document.getElementById('webhookStatusEnabled'); if (statusEnabledEl) statusEnabledEl.checked = !!data.statusEnabled; const screenshotEnabledEl = document.getElementById('webhookScreenshotEnabled'); if (screenshotEnabledEl) screenshotEnabledEl.checked = !!data.screenshotEnabled;
         if (urlEl) urlEl.value = data.url || ''; const statusUrlEl = document.getElementById('webhookStatusUrlInput'); if (statusUrlEl) statusUrlEl.value = data.statusUrl || ''; const statusKeyEl = document.getElementById('webhookStatusKeyInput'); if (statusKeyEl) { statusKeyEl.value = ''; statusKeyEl.placeholder = data.hasStatusKey ? 'Status API key saved (enter new key to replace)' : 'Optional Status API Key (X-Webhook-Key)'; } const screenshotUrlEl = document.getElementById('webhookScreenshotUrlInput'); if (screenshotUrlEl) screenshotUrlEl.value = data.screenshotUrl || ''; const screenshotKeyEl = document.getElementById('webhookScreenshotKeyInput'); if (screenshotKeyEl) { screenshotKeyEl.value = ''; screenshotKeyEl.placeholder = data.hasScreenshotKey ? 'Screenshot API key saved (enter new key to replace)' : 'Optional Screenshot API Key (X-Webhook-Key)'; }
         if (keyEl) {
           keyEl.value = '';
@@ -1077,7 +1077,7 @@
     async function saveWebhookSettings() {
       const btn = document.getElementById('saveWebhookBtn');
       const statusEl = document.getElementById('webhookStatus');
-      const enabled = !!document.getElementById('webhookEnabled')?.checked;
+      const enabled = !!document.getElementById('webhookEnabled')?.checked; const statusEnabled = !!document.getElementById('webhookStatusEnabled')?.checked; const screenshotEnabled = !!document.getElementById('webhookScreenshotEnabled')?.checked;
       const url = (document.getElementById('webhookUrlInput')?.value || '').trim();
       const apiKey = (document.getElementById('webhookKeyInput')?.value || '').trim(); const statusUrl = (document.getElementById('webhookStatusUrlInput')?.value || '').trim(); const statusApiKey = (document.getElementById('webhookStatusKeyInput')?.value || '').trim(); const screenshotUrl = (document.getElementById('webhookScreenshotUrlInput')?.value || '').trim(); const screenshotApiKey = (document.getElementById('webhookScreenshotKeyInput')?.value || '').trim();
 
@@ -1091,7 +1091,7 @@
         const res = await fetch('/api/admin/settings/webhook', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled, url, apiKey, statusUrl, statusApiKey, screenshotUrl, screenshotApiKey })
+          body: JSON.stringify({ enabled, statusEnabled, screenshotEnabled, url, apiKey, statusUrl, statusApiKey, screenshotUrl, screenshotApiKey })
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
