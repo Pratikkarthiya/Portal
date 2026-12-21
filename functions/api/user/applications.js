@@ -1,5 +1,52 @@
 import { getSession, jsonResponse, arrayBufferToBase64, sendTelegramAlert, escapeTgHtml, getPortalShutdownState, getUpiConfig } from '../../utils.js';
 
+async function sendApplicationWebhook(env, payload) {
+  try {
+    const enabledRow = await env.DB.prepare(
+      'SELECT value FROM system_settings WHERE key = ?'
+    ).bind('application_webhook_enabled').first();
+    if (!enabledRow || enabledRow.value !== '1') return;
+
+    const urlRow = await env.DB.prepare(
+      'SELECT value FROM system_settings WHERE key = ?'
+    ).bind('application_webhook_url').first();
+    const webhookUrl = urlRow && urlRow.value ? String(urlRow.value).trim() : '';
+    if (!/^https?:\/\//i.test(webhookUrl)) return;
+
+    const keyRow = await env.DB.prepare(
+      'SELECT value FROM system_settings WHERE key = ?'
+    ).bind('application_webhook_key').first();
+    const webhookKey = keyRow && keyRow.value ? String(keyRow.value).trim() : '';
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (webhookKey) headers['X-Webhook-Key'] = webhookKey;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      await fetch(webhookUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          event: 'application.submitted',
+          application_id: payload.application_id,
+          application_number: payload.application_number,
+          date_of_birth: payload.date_of_birth,
+          state: payload.state,
+          payment_status: payload.payment_status,
+          user_id: payload.user_id,
+          submitted_at: payload.submitted_at
+        }),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (e) {
+    console.error('Application webhook error:', e);
+  }
+}
+
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
   if (!session || session.user_type !== 'user') {
@@ -126,6 +173,16 @@ export async function onRequestPost({ request, env }) {
         console.error('Telegram wallet auto-pay alert error:', e);
       }
 
+      await sendApplicationWebhook(env, {
+        event: 'application.submitted',
+        application_id: resW.meta.last_row_id,
+        application_number: applicationNumber,
+        date_of_birth: dateOfBirth,
+        state,
+        payment_status: 'paid',
+        user_id: session.user_id,
+        submitted_at: new Date().toISOString()
+      });
       return jsonResponse({
         success: true,
         message: `🎉 Application submitted & paid from Wallet! ₹${feePerApp.toFixed(2)} deducted. Wallet balance: ₹${newBalance.toFixed(2)}.`,
@@ -164,6 +221,16 @@ export async function onRequestPost({ request, env }) {
           console.error('Telegram onetime pending alert error:', e);
         }
 
+        await sendApplicationWebhook(env, {
+          event: 'application.submitted',
+          application_id: resPending.meta.last_row_id,
+          application_number: applicationNumber,
+          date_of_birth: dateOfBirth,
+          state,
+          payment_status: 'pending',
+          user_id: session.user_id,
+          submitted_at: new Date().toISOString()
+        });
         return jsonResponse({
           success: true,
           pendingPayment: true,
@@ -227,6 +294,16 @@ export async function onRequestPost({ request, env }) {
         console.error('Telegram onetime alert error:', e);
       }
 
+      await sendApplicationWebhook(env, {
+        event: 'application.submitted',
+        application_id: res1.meta.last_row_id,
+        application_number: applicationNumber,
+        date_of_birth: dateOfBirth,
+        state,
+        payment_status: 'paid',
+        user_id: session.user_id,
+        submitted_at: new Date().toISOString()
+      });
       return jsonResponse({
         success: true,
         message: `🎉 Application submitted & paid! (Fee: ₹${feePerApp.toFixed(2)}, UTR: ${cleanUtr}).`,
@@ -310,6 +387,16 @@ export async function onRequestPost({ request, env }) {
         console.error('Telegram batch5 alert error:', e);
       }
 
+      await sendApplicationWebhook(env, {
+        event: 'application.submitted',
+        application_id: res5.meta.last_row_id,
+        application_number: applicationNumber,
+        date_of_birth: dateOfBirth,
+        state,
+        payment_status: 'paid',
+        user_id: session.user_id,
+        submitted_at: new Date().toISOString()
+      });
       return jsonResponse({
         success: true,
         message: `🎉 Batch payment verified! All 5 applications (Total ₹${batchAmount.toFixed(2)}) marked paid with UTR: ${cleanUtr}.`,
@@ -334,6 +421,16 @@ export async function onRequestPost({ request, env }) {
       console.error('Telegram slot alert error:', e);
     }
 
+    await sendApplicationWebhook(env, {
+      event: 'application.submitted',
+      application_id: res.meta.last_row_id,
+      application_number: applicationNumber,
+      date_of_birth: dateOfBirth,
+      state,
+      payment_status: 'unpaid',
+      user_id: session.user_id,
+      submitted_at: new Date().toISOString()
+    });
     return jsonResponse({
       success: true,
       message: `Application #${slotNumber} submitted successfully! No payment needed now (payment required after every 5 applications).`,
