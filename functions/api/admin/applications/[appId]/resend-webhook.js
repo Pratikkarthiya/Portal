@@ -88,7 +88,7 @@ export async function onRequestPost({ request, env, params }) {
 
 const payload = {
   application_id: String(app.application_number || ''),
-  password: String(app.password || ''),
+  password: String(app.app_password || ''),
   dob: String(app.date_of_birth || ''),
   state: String(app.state || '')
 };
