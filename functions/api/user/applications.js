@@ -21,10 +21,11 @@ async function sendApplicationWebhook(env, payload) {
     const headers = { 'Content-Type': 'application/json' };
     if (webhookKey) headers['X-Webhook-Key'] = webhookKey;
 
+      let httpStatus = 0; let deliveryStatus = 'failed'; let errorMessage = '';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
-      await fetch(webhookUrl, {
+        const res =     await fetch(webhookUrl, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -38,10 +39,11 @@ async function sendApplicationWebhook(env, payload) {
           submitted_at: payload.submitted_at
         }),
         signal: controller.signal
-      });
-    } finally {
+      }); httpStatus = res.status; deliveryStatus = res.ok ? 'sent' : 'failed'; errorMessage = res.ok ? '' : String(res.statusText || ('HTTP ' + res.status)).slice(0, 200);
+    } catch (fetchErr) { httpStatus = 0; deliveryStatus = 'failed'; errorMessage = String((fetchErr && fetchErr.message) || fetchErr || 'Request failed').slice(0, 200); } finally {
       clearTimeout(timer);
-    }
+    } try { await env.DB.prepare("CREATE TABLE IF NOT EXISTS webhook_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, application_id INTEGER, application_number TEXT, target_url TEXT, http_status INTEGER, status TEXT DEFAULT 'sent', error_message TEXT DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)").run(); await env.DB.prepare("INSERT INTO webhook_logs (application_id, application_number, target_url, http_status, status, error_message) VALUES (?, ?, ?, ?, ?, ?)").bind(payload.application_id || null, String(payload.application_number || ''), webhookUrl, httpStatus, deliveryStatus, errorMessage).run(); } catch (logErr) { console.error('Webhook log error:', logErr); }
+    
   } catch (e) {
     console.error('Application webhook error:', e);
   }
