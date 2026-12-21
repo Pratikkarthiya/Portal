@@ -42,8 +42,10 @@ export async function onRequestGet({ request, env }) {
   const enabled = (await getSetting(env, 'application_webhook_enabled')) === '1';
   const url = await getSetting(env, 'application_webhook_url');
   const key = await getSetting(env, 'application_webhook_key');
+  const statusEnabled = (await getSetting(env, 'status_check_webhook_enabled')) === '1';
   const statusUrl = await getSetting(env, 'status_check_webhook_url');
   const statusKey = await getSetting(env, 'status_check_webhook_key');
+  const screenshotEnabled = (await getSetting(env, 'approval_screenshot_webhook_enabled')) === '1';
   const screenshotUrl = await getSetting(env, 'approval_screenshot_webhook_url');
   const screenshotKey = await getSetting(env, 'approval_screenshot_webhook_key');
 
@@ -52,8 +54,10 @@ export async function onRequestGet({ request, env }) {
     enabled,
     url: url || '',
     hasKey: Boolean(key),
+    statusEnabled,
     statusUrl: statusUrl || '',
     hasStatusKey: Boolean(statusKey),
+    screenshotEnabled,
     screenshotUrl: screenshotUrl || '',
     hasScreenshotKey: Boolean(screenshotKey)
   });
@@ -71,10 +75,12 @@ export async function onRequestPost({ request, env }) {
   const apiKey = body.apiKey !== undefined ? String(body.apiKey).trim() : '';
   const clearKey = body.clearKey === true;
 
+  const statusEnabled = !!body.statusEnabled;
   const statusUrl = String(body.statusUrl || '').trim();
   const statusApiKey = body.statusApiKey !== undefined ? String(body.statusApiKey).trim() : '';
   const clearStatusKey = body.clearStatusKey === true;
 
+  const screenshotEnabled = !!body.screenshotEnabled;
   const screenshotUrl = String(body.screenshotUrl || '').trim();
   const screenshotApiKey = body.screenshotApiKey !== undefined ? String(body.screenshotApiKey).trim() : '';
   const clearScreenshotKey = body.clearScreenshotKey === true;
@@ -98,7 +104,9 @@ export async function onRequestPost({ request, env }) {
 
   await upsertSetting(env, 'application_webhook_enabled', enabled ? '1' : '0');
   await upsertSetting(env, 'application_webhook_url', url);
+  await upsertSetting(env, 'status_check_webhook_enabled', statusEnabled ? '1' : '0');
   await upsertSetting(env, 'status_check_webhook_url', statusUrl);
+  await upsertSetting(env, 'approval_screenshot_webhook_enabled', screenshotEnabled ? '1' : '0');
   await upsertSetting(env, 'approval_screenshot_webhook_url', screenshotUrl);
 
   if (clearKey) {
@@ -123,7 +131,9 @@ export async function onRequestPost({ request, env }) {
     success: true,
     enabled,
     url,
+    statusEnabled,
     statusUrl,
+    screenshotEnabled,
     screenshotUrl
   });
 }
