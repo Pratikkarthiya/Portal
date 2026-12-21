@@ -128,11 +128,16 @@ export async function onRequestPost({ request, env, params }) {
 
       httpStatus = response.status;
 
-      if (response.ok) {
-        deliveryStatus = 'sent';
-      } else {
-        errorMessage = `HTTP ${response.status} ${response.statusText || ''}`.trim();
-      }
+const responseText = await response.text();
+
+if (response.ok) {
+  deliveryStatus = 'sent';
+} else {
+  deliveryStatus = 'failed';
+
+  errorMessage =
+    `HTTP ${response.status}: ${responseText.slice(0, 1000)}`;
+}
 
     } catch (fetchErr) {
       if (fetchErr?.name === 'AbortError') {
