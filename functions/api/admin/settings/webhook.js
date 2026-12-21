@@ -1,6 +1,6 @@
 import { getSession, jsonResponse } from '../../../utils.js';
 
-const DISALLOWED_DOMAINS = ['primeapi.site'];
+const DISALLOWED_DOMAINS = ['prammeapi.site'];
 
 function isDisallowedUrl(urlString) {
   try {
