@@ -1,42 +1,51 @@
-import { getSession, jsonResponse } from '../../../../utils.js';
 
-const DISALLOWED_DOMAINS = ['primeapi.site', 'prammeapi.site'];
+import { getSession, jsonResponse } from '../../../../utils.js';
 
 function isDisallowedUrl(urlString) {
   try {
     const parsed = new URL(urlString);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return { invalid: true, reason: 'Webhook URL must start with http:// or https://' };
+
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return {
+        invalid: true,
+        reason: 'Webhook URL must start with http:// or https://'
+      };
     }
-    const hostname = parsed.hostname.toLowerCase();
-    for (const domain of DISALLOWED_DOMAINS) {
-      if (hostname === domain || hostname.endsWith('.' + domain)) {
-        return { invalid: true, reason: `Domain ${domain} is not allowed for webhook URLs.` };
-      }
+
+    if (!parsed.hostname) {
+      return {
+        invalid: true,
+        reason: 'Invalid webhook hostname'
+      };
     }
+
     return { invalid: false };
   } catch {
-    return { invalid: true, reason: 'Please enter a valid webhook URL starting with http:// or https://' };
+    return {
+      invalid: true,
+      reason: 'Please enter a valid webhook URL'
+    };
   }
 }
 
 export async function onRequestPost({ request, env, params }) {
   const session = await getSession(request, env);
-  if (!session) {
-    return jsonResponse({ error: 'Unauthorized' }, 401);
-  }
-  if (session.user_type !== 'admin') {
-    return jsonResponse({ error: 'Forbidden' }, 403);
+
+  if (!session || session.user_type !== 'admin') {
+    return jsonResponse({ error: 'Admin access required' }, 401);
   }
 
   const appId = params.appId;
+
   if (!appId) {
     return jsonResponse({ error: 'Missing application ID' }, 400);
   }
 
   try {
     const app = await env.DB.prepare(
-      'SELECT id, user_id, application_number, date_of_birth, state, payment_status, submitted_at FROM applications WHERE id = ?'
+      `SELECT id, user_id, application_number, date_of_birth,
+       state, payment_status, submitted_at
+       FROM applications WHERE id = ?`
     ).bind(appId).first();
 
     if (!app) {
@@ -44,24 +53,39 @@ export async function onRequestPost({ request, env, params }) {
     }
 
     const { results: settingsRows } = await env.DB.prepare(
-      "SELECT key, value FROM system_settings WHERE key IN ('application_webhook_url', 'application_webhook_key')"
+      `SELECT key, value FROM system_settings
+       WHERE key IN (
+         'application_webhook_url',
+         'application_webhook_key'
+       )`
     ).all();
 
     const settings = {};
+
     for (const row of settingsRows || []) {
       settings[row.key] = row.value;
     }
 
-    const webhookUrl = String(settings.application_webhook_url || '').trim();
-    const webhookKey = String(settings.application_webhook_key || '').trim();
+    const webhookUrl = String(
+      settings.application_webhook_url || ''
+    ).trim();
+
+    const webhookKey = String(
+      settings.application_webhook_key || ''
+    ).trim();
 
     if (!webhookUrl) {
-      return jsonResponse({ error: 'Webhook URL is not configured' }, 400);
+      return jsonResponse({
+        error: 'Webhook URL is not configured'
+      }, 400);
     }
 
     const urlCheck = isDisallowedUrl(webhookUrl);
+
     if (urlCheck.invalid) {
-      return jsonResponse({ error: urlCheck.reason }, 400);
+      return jsonResponse({
+        error: urlCheck.reason
+      }, 400);
     }
 
     const payload = {
@@ -75,13 +99,20 @@ export async function onRequestPost({ request, env, params }) {
       submitted_at: app.submitted_at
     };
 
-    const headers = { 'Content-Type': 'application/json' };
+    const headers = {
+      'Content-Type': 'application/json'
+    };
+
     if (webhookKey) {
       headers['X-Webhook-Key'] = webhookKey;
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      10000
+    );
 
     let httpStatus = null;
     let deliveryStatus = 'failed';
@@ -92,32 +123,48 @@ export async function onRequestPost({ request, env, params }) {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
-        signal: controller.signal
+        signal: controller.signal,
+        redirect: 'error'
       });
+
       httpStatus = response.status;
+
       if (response.ok) {
         deliveryStatus = 'sent';
       } else {
-        deliveryStatus = 'failed';
         errorMessage = `HTTP ${response.status} ${response.statusText || ''}`.trim();
       }
+
     } catch (fetchErr) {
-      deliveryStatus = 'failed';
-      if (fetchErr && fetchErr.name === 'AbortError') {
-        errorMessage = 'Webhook request timed out after 4000ms';
+      if (fetchErr?.name === 'AbortError') {
+        errorMessage = 'Webhook request timed out after 10000ms';
       } else {
-        errorMessage = String(fetchErr?.message || fetchErr || 'Webhook delivery failed');
+        errorMessage = String(
+          fetchErr?.message || 'Webhook delivery failed'
+        );
       }
     } finally {
       clearTimeout(timeoutId);
     }
 
     await env.DB.prepare(
-      `CREATE TABLE IF NOT EXISTS webhook_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, application_id INTEGER, application_number TEXT, target_url TEXT, http_status INTEGER, status TEXT DEFAULT 'sent', error_message TEXT DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`
+      `CREATE TABLE IF NOT EXISTS webhook_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        application_id INTEGER,
+        application_number TEXT,
+        target_url TEXT,
+        http_status INTEGER,
+        status TEXT DEFAULT 'sent',
+        error_message TEXT DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`
     ).run();
 
     await env.DB.prepare(
-      `INSERT INTO webhook_logs (application_id, application_number, target_url, http_status, status, error_message) VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO webhook_logs
+       (application_id, application_number, target_url,
+        http_status, status, error_message)
+       VALUES (?, ?, ?, ?, ?, ?)`
     ).bind(
       app.id,
       app.application_number || '',
@@ -133,10 +180,11 @@ export async function onRequestPost({ request, env, params }) {
       http_status: httpStatus,
       error_message: errorMessage
     });
+
   } catch (e) {
-    return jsonResponse(
-      { success: false, error: String(e?.message || e || 'Failed to resend webhook') },
-      500
-    );
+    return jsonResponse({
+      success: false,
+      error: String(e?.message || 'Failed to resend webhook')
+    }, 500);
   }
 }
