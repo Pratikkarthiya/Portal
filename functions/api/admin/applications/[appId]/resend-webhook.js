@@ -103,8 +103,8 @@ export async function onRequestPost({ request, env, params }) {
     };
 
     if (webhookKey) {
-      headers['X-Webhook-Key'] = webhookKey;
-    }
+  headers['ApiKey'] = webhookKey;
+}
 
     const controller = new AbortController();
 
