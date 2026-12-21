@@ -42,10 +42,9 @@ export async function onRequestPost({ request, env, params }) {
 
   try {
     const app = await env.DB.prepare(
-      `SELECT id, user_id, application_number, date_of_birth,
-       state, payment_status, submitted_at
-       FROM applications WHERE id = ?`
-    ).bind(appId).first();
+  `SELECT id, application_number, date_of_birth, app_password, state
+   FROM applications WHERE id = ?`
+).bind(appId).first();
 
     if (!app) {
       return jsonResponse({ error: 'Application not found' }, 404);
