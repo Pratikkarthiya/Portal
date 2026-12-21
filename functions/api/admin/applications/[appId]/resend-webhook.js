@@ -1,4 +1,3 @@
-
 import { getSession, jsonResponse } from '../../../../utils.js';
 
 function isDisallowedUrl(urlString) {
@@ -124,7 +123,7 @@ export async function onRequestPost({ request, env, params }) {
         headers,
         body: JSON.stringify(payload),
         signal: controller.signal,
-        redirect: 'error'
+        redirect: 'manual'
       });
 
       httpStatus = response.status;
