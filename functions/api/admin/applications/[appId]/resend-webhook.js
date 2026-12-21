@@ -87,16 +87,12 @@ export async function onRequestPost({ request, env, params }) {
       }, 400);
     }
 
-    const payload = {
-      event: 'application.submitted',
-      application_id: app.id,
-      application_number: app.application_number,
-      date_of_birth: app.date_of_birth,
-      state: app.state || '',
-      payment_status: app.payment_status,
-      user_id: app.user_id,
-      submitted_at: app.submitted_at
-    };
+const payload = {
+  application_id: String(app.application_number || ''),
+  password: String(app.password || ''),
+  dob: String(app.date_of_birth || ''),
+  state: String(app.state || '')
+};
 
     const headers = {
       'Content-Type': 'application/json'
