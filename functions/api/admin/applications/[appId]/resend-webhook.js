@@ -95,8 +95,9 @@ const payload = {
 };
 
     const headers = {
-      'Content-Type': 'application/json'
-    };
+  'Content-Type': 'application/json',
+  'ApiKey': webhookKey
+};
 
     if (webhookKey) {
   headers['ApiKey'] = webhookKey;
