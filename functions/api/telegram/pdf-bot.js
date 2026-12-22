@@ -316,22 +316,14 @@ export async function onRequestPost({ request, env }) {
       .bind(appNo)
       .first();
 
-    if (!appRow || appRow.status !== 'approved') {
-      await sendTelegramReply(
-        botToken,
-        chatId,
-        'Only approved applications can fetch LL PDF.'
-      );
-      return OK_RESPONSE();
-    }
-
+  
     const userRow = await env.DB.prepare(
       'SELECT id FROM users WHERE telegram_chat_id = ? LIMIT 1'
     )
       .bind(chatIdStr)
       .first();
 
-    const targetUserId = userRow ? userRow.id : appRow.user_id;
+    const targetUserId = userRow ? userRow.id : (appRow && appRow.user_id) ? appRow.user_id : 0;
 
     await env.DB.prepare(
       "INSERT INTO ll_pdf_requests (user_id, application_number, fee_amount, status, tg_chat_id) VALUES (?, ?, 0, 'pending', ?)"
