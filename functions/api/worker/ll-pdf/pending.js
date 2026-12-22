@@ -30,7 +30,7 @@ export async function onRequestGet({ request, env }) {
     SELECT r.id, r.user_id, r.application_number, r.fee_amount, r.created_at,
            u.name as user_name, u.email as user_email
     FROM ll_pdf_requests r
-    JOIN users u ON r.user_id = u.id
+    LEFT JOIN users u ON r.user_id = u.id
     WHERE r.status = 'pending'
     ORDER BY r.id ASC
     LIMIT 20
