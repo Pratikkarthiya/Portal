@@ -431,6 +431,36 @@
           </table>
         </div>
       </div>
+
+      <!-- Telegram Bot Plan Upgrades -->
+      <div id="tgPlansCard" style="margin-top:1.25rem;padding:1rem;background:var(--bg-card,#1e293b);border:1px solid rgba(59,130,246,0.28);border-radius:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+          <div>
+            <h4 style="margin:0;font-size:0.95rem;">🤖 Telegram Bot Plan Upgrades</h4>
+            <p style="margin:0.15rem 0 0;font-size:0.78rem;color:var(--text-secondary);">Approve or reject pending plan upgrade requests from the Telegram LL PDF bot.</p>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="loadAdminTgPlans()" style="background:rgba(0,113,227,0.14);color:var(--accent-blue);border:1px solid rgba(0,113,227,0.28);padding:0.35rem 0.75rem;border-radius:8px;font-weight:600;cursor:pointer;">
+            🔄 Refresh
+          </button>
+        </div>
+        <div class="table-scroll-container">
+          <table style="font-size:0.82rem;">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Chat ID</th>
+                <th>Payment Proof</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminTgPlansBody">
+              <tr><td colspan="6" style="text-align:center;padding:1.2rem;color:var(--text-secondary);">Loading plan upgrade requests...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- ==========================================
@@ -1021,6 +1051,7 @@
       }
       if (sectionId === 'llpdf') {
         loadAdminLlPdfRequests();
+        loadAdminTgPlans();
       }
       if (sectionId === 'support') {
         loadAdminSupportMessages();
@@ -3688,7 +3719,86 @@ async function bulkDeleteLlPdf() {
     alert('Network error: ' + err.message);
   }
 }
-    
+        function escapeTgPlanHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function loadAdminTgPlans() {
+      const tbody = document.getElementById('adminTgPlansBody');
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.2rem;color:var(--text-secondary);">Loading plan upgrade requests...</td></tr>';
+      try {
+        const res = await fetch('/api/admin/tg-plans');
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:1.2rem;color:#ef4444;">${escapeTgPlanHtml(data.error || 'Failed to load plan requests')}</td></tr>`;
+          return;
+        }
+        const requests = data.requests || [];
+        if (requests.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.2rem;color:var(--text-secondary);">No Telegram plan upgrade requests yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = requests.map(req => {
+          const name = escapeTgPlanHtml(req.first_name || 'Unknown');
+          const uname = req.username ? ` <span style="color:var(--text-secondary);font-size:0.76rem;">@${escapeTgPlanHtml(req.username)}</span>` : '';
+          const chatId = escapeTgPlanHtml(req.chat_id || '');
+          const proofBadge = req.utr_number
+            ? `<span style="display:inline-block;padding:0.15rem 0.45rem;border-radius:6px;background:rgba(59,130,246,0.16);color:#60a5fa;font-weight:600;font-size:0.75rem;">UTR: ${escapeTgPlanHtml(req.utr_number)}</span>`
+            : (req.photo_file_id
+              ? `<span style="display:inline-block;padding:0.15rem 0.45rem;border-radius:6px;background:rgba(168,85,247,0.16);color:#c084fc;font-weight:600;font-size:0.75rem;" title="${escapeTgPlanHtml(req.photo_file_id)}">Photo ID</span>`
+              : '<span style="color:var(--text-secondary);font-size:0.75rem;">—</span>');
+          const status = String(req.status || 'pending').toLowerCase();
+          const statusBadge = status === 'approved'
+            ? '<span style="display:inline-block;padding:0.15rem 0.5rem;border-radius:999px;background:rgba(16,185,129,0.16);color:#34d399;font-weight:700;font-size:0.74rem;">Approved</span>'
+            : status === 'rejected'
+              ? '<span style="display:inline-block;padding:0.15rem 0.5rem;border-radius:999px;background:rgba(239,68,68,0.16);color:#f87171;font-weight:700;font-size:0.74rem;">Rejected</span>'
+              : '<span style="display:inline-block;padding:0.15rem 0.5rem;border-radius:999px;background:rgba(245,158,11,0.16);color:#fbbf24;font-weight:700;font-size:0.74rem;">Pending</span>';
+          const dt = req.created_at ? escapeTgPlanHtml(new Date(String(req.created_at).replace(' ', 'T') + (String(req.created_at).includes('Z') ? '' : 'Z')).toLocaleString('en-IN')) : '—';
+          const actions = status === 'pending'
+            ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                <button type="button" onclick="reviewTgPlan(${Number(req.id)}, 'approve')" style="padding:0.28rem 0.6rem;border-radius:6px;border:none;background:#16a34a;color:#fff;font-weight:600;font-size:0.75rem;cursor:pointer;">Approve</button>
+                <button type="button" onclick="reviewTgPlan(${Number(req.id)}, 'reject')" style="padding:0.28rem 0.6rem;border-radius:6px;border:none;background:#dc2626;color:#fff;font-weight:600;font-size:0.75rem;cursor:pointer;">Reject</button>
+              </div>`
+            : `<span style="color:var(--text-secondary);font-size:0.75rem;">${status === 'approved' ? 'Approved' : 'Rejected'}</span>`;
+          return `<tr>
+            <td>${name}${uname}</td>
+            <td style="font-family:monospace;font-size:0.78rem;">${chatId}</td>
+            <td>${proofBadge}</td>
+            <td>${statusBadge}</td>
+            <td style="font-size:0.76rem;white-space:nowrap;">${dt}</td>
+            <td>${actions}</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:1.2rem;color:#ef4444;">Network error: ${escapeTgPlanHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function reviewTgPlan(id, action) {
+      if (!confirm(`Are you sure you want to ${action} Telegram plan request #${id}?`)) return;
+      try {
+        const res = await fetch('/api/admin/tg-plans', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, action })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          loadAdminTgPlans();
+        } else {
+          alert(data.error || `Failed to ${action} plan request.`);
+        }
+      } catch (err) {
+        alert('Network error: ' + err.message);
+      }
+    }
+
 
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
