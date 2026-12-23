@@ -22,7 +22,13 @@ async function ensureVoterMobileLinksTable(env) {
   }
 }
 
-async function getVoterMobileLinkFee(env) {
+async function ensureVoterFeeColumn(env) {
+  try {
+    await env.DB.prepare('ALTER TABLE users ADD COLUMN voter_mobile_link_fee REAL').run();
+  } catch (e) {}
+}
+
+async function getGlobalVoterFee(env) {
   try {
     const row = await env.DB.prepare(
       "SELECT value FROM system_settings WHERE key = 'voter_mobile_link_fee'"
@@ -35,6 +41,20 @@ async function getVoterMobileLinkFee(env) {
   return 50.00;
 }
 
+async function getEffectiveVoterFee(env, userId) {
+  await ensureVoterFeeColumn(env);
+  if (userId) {
+    try {
+      const row = await env.DB.prepare('SELECT voter_mobile_link_fee FROM users WHERE id = ?').bind(userId).first();
+      if (row && row.voter_mobile_link_fee !== null && row.voter_mobile_link_fee !== undefined && String(row.voter_mobile_link_fee).trim() !== '') {
+        const parsed = Number(row.voter_mobile_link_fee);
+        if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+      }
+    } catch (e) {}
+  }
+  return getGlobalVoterFee(env);
+}
+
 export async function onRequestGet({ request, env }) {
   try {
     const session = await getSession(request, env);
@@ -43,7 +63,7 @@ export async function onRequestGet({ request, env }) {
     }
 
     await ensureVoterMobileLinksTable(env);
-    const fee = await getVoterMobileLinkFee(env);
+    const fee = await getEffectiveVoterFee(env, session.user_id);
 
     const { results: requests } = await env.DB.prepare(
       'SELECT id, user_id, epic_number, mobile_number, applicant_name, fee_amount, status, admin_remarks, api_status, created_at, completed_at FROM voter_mobile_links WHERE user_id = ? ORDER BY id DESC LIMIT 50'
@@ -81,7 +101,7 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ error: 'Please enter a valid 10-digit mobile number.' }, 400);
     }
 
-    const fee = await getVoterMobileLinkFee(env);
+    const fee = await getEffectiveVoterFee(env, session.user_id);
 
     const user = await env.DB.prepare(
       'SELECT id, name, email, wallet_balance FROM users WHERE id = ?'
