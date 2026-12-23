@@ -246,6 +246,7 @@
       <button class="ios-tab-btn active" data-tab="home" onclick="switchSection('home')">🏠 Home &amp; Apply</button>
       <button class="ios-tab-btn" data-tab="apps" onclick="switchSection('apps')">📑 My Applications <span id="tabAppBadge" style="font-size:0.75rem;opacity:0.8;"></span></button>
       <button class="ios-tab-btn" data-tab="llpdf" onclick="switchSection('llpdf')">📄 LL PDF <span id="tabLlPdfBadge" style="font-size:0.75rem;opacity:0.8;"></span></button>
+      <button class="ios-tab-btn" data-tab="voterlink" onclick="switchSection('voterlink')">📱 Voter Mobile Link</button>
       <button class="ios-tab-btn" data-tab="wallet" onclick="switchSection('wallet')">💳 Wallet &amp; Payments</button>
           <button class="ios-tab-btn" data-tab="support" onclick="switchSection('support')">💬 Help &amp; Support</button>
     </div>
@@ -543,6 +544,71 @@
     <!-- ========================================================
          SECTION 3: WALLET, PROFILE & PAYMENTS HUB
          ======================================================== -->
+    <div class="dashboard-section" id="section-voterlink">
+      <div class="kp-profile-strip">
+        <div class="kp-profile-pill">
+          <span class="k">Voter Mobile Link Fee</span>
+          <span class="v" style="color:var(--accent-blue);font-size:1.05rem;" id="voterFeeBadge">Fee: ₹50.00 / request</span>
+        </div>
+        <div style="font-size:0.8rem;color:var(--text-secondary);">
+          Fee is automatically deducted from your wallet when you submit a request.
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openAddMoneyModal()" style="background:linear-gradient(135deg,#34c759 0%,#248a3d 100%);border:none;font-weight:700;">
+          ➕ Add Money
+        </button>
+      </div>
+
+      <div class="submit-card" style="padding:1.35rem 1.5rem;margin-bottom:1.25rem;">
+        <h3 style="margin-bottom:0.25rem;"><span>📱</span> Voter Mobile Link Request</h3>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:1rem;">
+          Link a mobile number to your EPIC / Voter ID. You will be notified when completed or refunded.
+        </p>
+        <div class="alert alert-error" id="voterLinkError"></div>
+        <div class="alert alert-success" id="voterLinkSuccess"></div>
+
+        <form id="voterLinkForm" onsubmit="submitVoterMobileLink(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.85rem;align-items:flex-end;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>EPIC / Voter ID Number *</label>
+            <input type="text" id="voterEpicInput" required placeholder="e.g. ABC1234567" autocomplete="off" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase()">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Mobile Number (10 digits) *</label>
+            <input type="tel" id="voterMobileInput" required maxlength="10" pattern="[6-9][0-9]{9}" placeholder="e.g. 9876543210" autocomplete="off">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Applicant Name (Optional)</label>
+            <input type="text" id="voterNameInput" placeholder="e.g. Full Name" autocomplete="off">
+          </div>
+          <button type="submit" class="btn btn-primary" id="voterSubmitBtn" style="padding:0.78rem 1.35rem;font-weight:700;">
+            Submit Request
+          </button>
+        </form>
+      </div>
+
+      <div class="users-table-wrapper">
+        <div class="table-header" style="padding:0.9rem 1.25rem;">
+          <h3>My Voter Link Requests</h3>
+        </div>
+        <div class="table-scroll-container">
+          <table>
+            <thead>
+              <tr>
+                <th>EPIC #</th>
+                <th>Mobile #</th>
+                <th>Fee</th>
+                <th>Status</th>
+                <th>Admin Remarks</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="voterRequestsList">
+              <tr><td colspan="6" style="text-align:center;padding:2.2rem;color:var(--text-secondary);">No Voter Mobile Link requests yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <div class="dashboard-section" id="section-wallet">
       <!-- Compact Profile & Pricing Strip -->
       <div class="kp-profile-strip">
@@ -1108,6 +1174,9 @@
       if (sectionId === 'wallet') {
         loadWalletData();
       }
+      if (sectionId === 'voterlink') {
+        loadVoterMobileLink();
+      }
       if (sectionId === 'llpdf') {
         loadLlPdfRequests();
       }
@@ -1324,6 +1393,99 @@
 
     let userLlPdfFee = 20.00;
     let userLlPdfRequests = [];
+
+    var voterMobileLinkFee = 50;
+    var voterMobileLinkRequests = [];
+
+    function escapeVoterHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function loadVoterMobileLink() {
+      try {
+        const res = await fetch('/api/user/voter-mobile-link');
+        const data = await res.json();
+        if (res.ok && data.success) {
+          voterMobileLinkFee = Number(data.fee !== undefined ? data.fee : 50);
+          voterMobileLinkRequests = Array.isArray(data.requests) ? data.requests : [];
+          renderVoterMobileLink();
+        }
+      } catch (e) {
+        console.error('loadVoterMobileLink error:', e);
+      }
+    }
+
+    function renderVoterMobileLink() {
+      const feeBadge = document.getElementById('voterFeeBadge');
+      if (feeBadge) feeBadge.textContent = 'Fee: ₹' + voterMobileLinkFee.toFixed(2) + ' / request';
+      const tbody = document.getElementById('voterRequestsList');
+      if (!tbody) return;
+      if (voterMobileLinkRequests.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2.2rem;color:var(--text-secondary);">No Voter Mobile Link requests yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = voterMobileLinkRequests.map(function(r) {
+        const st = String(r.status || 'pending').toLowerCase();
+        const badgeClass = st === 'completed' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
+        const badgeLabel = st === 'completed' ? 'Completed' : (st === 'rejected' ? 'Rejected' : 'Pending');
+        const dtStr = r.created_at ? parseUtcDate(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        return '<tr>' +
+          '<td><strong style="font-family:monospace;font-size:0.92rem;">' + escapeVoterHtml(r.epic_number) + '</strong></td>' +
+          '<td><span style="font-family:monospace;">' + escapeVoterHtml(r.mobile_number) + '</span></td>' +
+          '<td><strong style="color:var(--accent-blue);">₹' + Number(r.fee_amount || 0).toFixed(2) + '</strong></td>' +
+          '<td><span class="badge ' + badgeClass + '">' + badgeLabel + '</span></td>' +
+          '<td><span style="font-size:0.8rem;color:var(--text-secondary);">' + (r.admin_remarks ? escapeVoterHtml(r.admin_remarks) : '—') + '</span></td>' +
+          '<td><span style="font-size:0.8rem;color:var(--text-secondary);">' + dtStr + '</span></td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function submitVoterMobileLink(e) {
+      e.preventDefault();
+      const epicEl = document.getElementById('voterEpicInput');
+      const mobileEl = document.getElementById('voterMobileInput');
+      const nameEl = document.getElementById('voterNameInput');
+      const btn = document.getElementById('voterSubmitBtn');
+      const errEl = document.getElementById('voterLinkError');
+      const okEl = document.getElementById('voterLinkSuccess');
+      if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+      if (okEl) { okEl.style.display = 'none'; okEl.textContent = ''; }
+
+      const epicNumber = epicEl ? epicEl.value.trim().toUpperCase() : '';
+      const mobileNumber = mobileEl ? mobileEl.value.trim() : '';
+      const applicantName = nameEl ? nameEl.value.trim() : '';
+      if (!epicNumber || epicNumber.length < 6) {
+        if (errEl) { errEl.textContent = 'Please enter a valid EPIC number (at least 6 characters).'; errEl.style.display = 'block'; }
+        return;
+      }
+      if (!/^[6-9]\d{9}/.test(mobileNumber) || mobileNumber.length !== 10) {
+        if (errEl) { errEl.textContent = 'Please enter a valid 10-digit mobile number.'; errEl.style.display = 'block'; }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+      try {
+        const res = await fetch('/api/user/voter-mobile-link', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ epicNumber: epicNumber, mobileNumber: mobileNumber, applicantName: applicantName })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          if (errEl) { errEl.textContent = data.error || 'Failed to submit request.'; errEl.style.display = 'block'; }
+          return;
+        }
+        if (okEl) { okEl.textContent = data.message || 'Voter Mobile Link request submitted!'; okEl.style.display = 'block'; }
+        if (epicEl) epicEl.value = '';
+        if (mobileEl) mobileEl.value = '';
+        if (nameEl) nameEl.value = '';
+        await loadVoterMobileLink();
+        await loadWalletData();
+      } catch (err) {
+        if (errEl) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Request'; }
+      }
+    }
 
     async function loadLlPdfRequests() {
       try {
