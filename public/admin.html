@@ -579,7 +579,7 @@
             <label>LL PDF Rate (₹ INR)</label>
             <input type="number" name="llPdfFee" id="createLlPdfFeeInput" required min="0" step="0.5" value="20.00">
           </div><div class="form-group">
-              <label>Voter Link Fee (₹) (Optional)</label><input type="number" name="voterMobileLinkFee" id="createVoterLinkFeeInput" min="0" step="0.5" placeholder="Default"></div>
+              <label>Voter Link Fee (₹) (Optional)</label><input type="number" name="voterMobileLinkFee" id="createVoterLinkFeeInput" min="0" step="0.5" placeholder="Default"></div><div class="form-group"><label>LL PDF Access</label><select name="llPdfMode" id="createLlPdfMode" style="width:100%;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid var(--glass-border);font-weight:600;margin-top:4px;"><option value="approved_only" selected>Approved Applications Only</option><option value="all">All LL PDFs Allowed</option></select></div>
           <div class="form-group" style="background:rgba(88,86,214,0.06);padding:0.75rem;border-radius:10px;border:1px solid rgba(88,86,214,0.2);">
             <label style="color:#5856d6;font-weight:700;">Payment Settlement Plan</label>
             <select name="paymentMode" id="createPaymentMode" style="width:100%;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid var(--glass-border);font-weight:600;margin-top:4px;">
@@ -630,7 +630,7 @@
           <div class="form-group">
             <label>LL PDF Rate (₹ INR)</label>
             <input type="number" name="llPdfFee" id="editUserLlPdfFee" required min="0" step="0.5" value="20.00">
-          </div> <div class="form-group"><label>Voter Link Fee (₹) (Optional)</label><input type="number" name="voterMobileLinkFee" id="editUserVoterLinkFee" min="0" step="0.5" placeholder="Default"></div>
+          </div> <div class="form-group"><label>Voter Link Fee (₹) (Optional)</label><input type="number" name="voterMobileLinkFee" id="editUserVoterLinkFee" min="0" step="0.5" placeholder="Default"></div><div class="form-group"><label>LL PDF Access</label><select name="llPdfMode" id="editUserLlPdfMode" style="width:100%;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid var(--glass-border);font-weight:600;margin-top:4px;"><option value="approved_only">Approved Applications Only</option><option value="all">All LL PDFs Allowed</option></select></div>
           <div class="form-group" style="background:rgba(88,86,214,0.06);padding:0.75rem;border-radius:10px;border:1px solid rgba(88,86,214,0.2);">
             <label style="color:#5856d6;font-weight:700;">Payment Settlement Plan</label>
             <select name="paymentMode" id="editPaymentMode" style="width:100%;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid var(--glass-border);font-weight:600;margin-top:4px;">
@@ -2089,7 +2089,7 @@
               ${u.payment_mode === 'one_time' 
                 ? `<span class="badge" style="background:rgba(88,86,214,0.15);color:#5856d6;font-weight:700;padding:2px 8px;border-radius:6px;">⚡ One-Time (₹${(u.application_fee || 200).toFixed(2)})</span>`
                 : `<span class="badge" style="background:rgba(0,113,227,0.12);color:var(--accent-blue);font-weight:700;padding:2px 8px;border-radius:6px;">📦 5-Batch (₹${((u.application_fee || 200) * 5).toFixed(2)})</span>`
-              } ${u.voter_mobile_link_fee !== null && u.voter_mobile_link_fee !== undefined && u.voter_mobile_link_fee !== '' ? `<span class="badge" style="background:rgba(16,185,129,0.12);color:#047857;font-weight:700;padding:2px 8px;border-radius:6px;">Voter (₹${Number(u.voter_mobile_link_fee).toFixed(2)})</span>` : ''}
+              } ${u.voter_mobile_link_fee !== null && u.voter_mobile_link_fee !== undefined && u.voter_mobile_link_fee !== '' ? `<span class="badge" style="background:rgba(16,185,129,0.12);color:#047857;font-weight:700;padding:2px 8px;border-radius:6px;">Voter (₹${Number(u.voter_mobile_link_fee).toFixed(2)})</span>` : ''}${u.ll_pdf_mode === 'all' ? '<span class="badge" style="background:rgba(245,158,11,0.15);color:#b45309;font-weight:700;padding:2px 8px;border-radius:6px;">LL PDF: ALL</span>' : ''}
               <button class="view-btn" style="padding:0.15rem 0.5rem;font-size:0.72rem;margin-left:4px;" onclick="openEditUserModal(${u.id})">✏️ Edit</button>
             </div>
           </td>
@@ -3022,7 +3022,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
           email: form.get('email'),
           password: form.get('password'),
           applicationFee: form.get('applicationFee'),
-          llPdfFee: form.get('llPdfFee'), voterMobileLinkFee: form.get('voterMobileLinkFee') ?? '',
+          llPdfFee: form.get('llPdfFee'), voterMobileLinkFee: form.get('voterMobileLinkFee') ?? '', llPdfMode: form.get('llPdfMode') || 'approved_only',
           paymentMode: form.get('paymentMode') || 'one_time',
           telegramChatId: form.get('telegramChatId') || ''
         })
@@ -3053,7 +3053,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
       updateEditBatchPreview(fee);
       const pdfFeeEl = document.getElementById('editUserLlPdfFee');
       if (pdfFeeEl) pdfFeeEl.value = (user.ll_pdf_fee !== null && user.ll_pdf_fee !== undefined ? Number(user.ll_pdf_fee) : 20).toFixed(2); const voterFeeEl = document.getElementById('editUserVoterLinkFee'); if (voterFeeEl) voterFeeEl.value = (user.voter_mobile_link_fee !== null && user.voter_mobile_link_fee !== undefined && user.voter_mobile_link_fee !== '') ? Number(user.voter_mobile_link_fee).toFixed(2) : '';
-      const modeSelect = document.getElementById('editPaymentMode');
+      const llPdfModeSelect = document.getElementById('editUserLlPdfMode'); if (llPdfModeSelect) llPdfModeSelect.value = user.ll_pdf_mode === 'all' ? 'all' : 'approved_only'; const modeSelect = document.getElementById('editPaymentMode');
       if (modeSelect) modeSelect.value = user.payment_mode || 'batch';
       const tgInput = document.getElementById('editUserTelegramChatId');
       if (tgInput) tgInput.value = user.telegram_chat_id || '';
@@ -3077,7 +3077,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
         name: form.get('name'),
         email: form.get('email'),
         applicationFee: form.get('applicationFee'),
-        llPdfFee: form.get('llPdfFee'), voterMobileLinkFee: form.get('voterMobileLinkFee') ?? '',
+        llPdfFee: form.get('llPdfFee'), voterMobileLinkFee: form.get('voterMobileLinkFee') ?? '', llPdfMode: form.get('llPdfMode') || 'approved_only',
         paymentMode: form.get('paymentMode') || 'batch',
         telegramChatId: form.get('telegramChatId') || ''
       };
