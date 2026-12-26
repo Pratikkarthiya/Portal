@@ -3,7 +3,7 @@ import { getSession, jsonResponse } from '../../../utils.js';
 async function ensureVoterFeeColumn(env) {
   try {
     await env.DB.prepare('ALTER TABLE users ADD COLUMN voter_mobile_link_fee REAL').run();
-  } catch (e) {}
+  } catch (e) {} try { await env.DB.prepare("ALTER TABLE users ADD COLUMN ll_pdf_mode TEXT DEFAULT 'approved_only'").run(); } catch (e) {}
 }
 
 export async function onRequestGet({ request, params, env }) {
@@ -15,7 +15,7 @@ export async function onRequestGet({ request, params, env }) {
   await ensureVoterFeeColumn(env);
 
   const userId = params.userId;
-  const user = await env.DB.prepare('SELECT id, name, email, application_fee, ll_pdf_fee, voter_mobile_link_fee, wallet_balance, payment_mode, telegram_chat_id, created_at FROM users WHERE id = ?').bind(userId).first();
+  const user = await env.DB.prepare('SELECT id, name, email, application_fee, ll_pdf_fee, ll_pdf_mode, voter_mobile_link_fee, wallet_balance, payment_mode, telegram_chat_id, created_at FROM users WHERE id = ?').bind(userId).first();
   if (!user) {
     return jsonResponse({ error: 'User not found' }, 404);
   }
@@ -49,10 +49,10 @@ export async function onRequestPut({ request, params, env }) {
   await ensureVoterFeeColumn(env);
 
   const userId = params.userId;
-  const { name, email, applicationFee, llPdfFee, voterMobileLinkFee, voter_mobile_link_fee, paymentMode, telegramChatId, newPassword } = await request.json();
+  const { name, email, applicationFee, llPdfFee, llPdfMode, voterMobileLinkFee, voter_mobile_link_fee, paymentMode, telegramChatId, newPassword } = await request.json();
 
   const fee = parseFloat(applicationFee) > 0 ? parseFloat(applicationFee) : 50.00;
-  const pdfFee = parseFloat(llPdfFee) >= 0 ? parseFloat(llPdfFee) : 20.00;
+  const pdfFee = parseFloat(llPdfFee) >= 0 ? parseFloat(llPdfFee) : 20.00; const pdfMode = llPdfMode === 'all' ? 'all' : 'approved_only';
   const rawVoterFee = voterMobileLinkFee !== undefined ? voterMobileLinkFee : voter_mobile_link_fee;
   let voterFee = null;
   if (rawVoterFee !== null && rawVoterFee !== undefined && String(rawVoterFee).trim() !== '') {
@@ -67,12 +67,12 @@ export async function onRequestPut({ request, params, env }) {
 
   if (newPassword && newPassword.trim()) {
     await env.DB.prepare(
-      'UPDATE users SET name = ?, email = ?, application_fee = ?, ll_pdf_fee = ?, voter_mobile_link_fee = ?, payment_mode = ?, telegram_chat_id = ?, password = ? WHERE id = ?'
-    ).bind(name, email, fee, pdfFee, voterFee, mode, tgChatId, newPassword.trim(), userId).run();
+      'UPDATE users SET name = ?, email = ?, application_fee = ?, ll_pdf_fee = ?, ll_pdf_mode = ?, voter_mobile_link_fee = ?, payment_mode = ?, telegram_chat_id = ?, password = ? WHERE id = ?'
+    ).bind(name, email, fee, pdfFee, pdfMode, voterFee, mode, tgChatId, newPassword.trim(), userId).run();
   } else {
     await env.DB.prepare(
-      'UPDATE users SET name = ?, email = ?, application_fee = ?, ll_pdf_fee = ?, voter_mobile_link_fee = ?, payment_mode = ?, telegram_chat_id = ? WHERE id = ?'
-    ).bind(name, email, fee, pdfFee, voterFee, mode, tgChatId, userId).run();
+      'UPDATE users SET name = ?, email = ?, application_fee = ?, ll_pdf_fee = ?, ll_pdf_mode = ?, voter_mobile_link_fee = ?, payment_mode = ?, telegram_chat_id = ? WHERE id = ?'
+    ).bind(name, email, fee, pdfFee, pdfMode, voterFee, mode, tgChatId, userId).run();
   }
 
   return jsonResponse({ success: true, message: `User updated successfully (Plan: ${mode === 'one_time' ? 'One-Time' : '5-Batch'}, Fee: ₹${fee.toFixed(2)})` });
