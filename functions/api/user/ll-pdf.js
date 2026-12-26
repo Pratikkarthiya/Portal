@@ -40,7 +40,7 @@ export async function onRequestPost({ request, env }) {
     if (!applicationNumber || applicationNumber.length < 3) {
       return jsonResponse({ error: 'Please enter a valid Application Number' }, 400);
     }
-    try { await env.DB.prepare("ALTER TABLE users ADD COLUMN ll_pdf_mode TEXT DEFAULT 'approved_only'").run(); } catch (e) {} } const modeRow = await env.DB.prepare('SELECT ll_pdf_mode FROM users WHERE id = ?').bind(session.user_id).first(); const llPdfMode = modeRow && modeRow.ll_pdf_mode === 'all' ? 'all' : 'approved_only'; if (llPdfMode === 'all' && !/^\d{8,16}$/.test(applicationNumber)) { return jsonResponse({ error: 'Please enter a valid 8-16 digit Application Number' }, 400); }
+    try { await env.DB.prepare("ALTER TABLE users ADD COLUMN ll_pdf_mode TEXT DEFAULT 'approved_only'").run(); } catch (e) {} const modeRow = await env.DB.prepare('SELECT ll_pdf_mode FROM users WHERE id = ?').bind(session.user_id).first(); const llPdfMode = modeRow && modeRow.ll_pdf_mode === 'all' ? 'all' : 'approved_only'; if (llPdfMode === 'all' && !/^\d{8,16}$/.test(applicationNumber)) { return jsonResponse({ error: 'Please enter a valid 8-16 digit Application Number' }, 400); }
     if (llPdfMode !== 'all') { const appRow = await env.DB.prepare('SELECT id, status FROM applications WHERE user_id = ? AND application_number = ? ORDER BY id DESC LIMIT 1').bind(session.user_id, applicationNumber).first();
     if (!appRow || String(appRow.status || '').toLowerCase() !== 'approved') { return jsonResponse({ error: 'Only approved applications can be submitted for LL PDF.' }, 400); } }
     
