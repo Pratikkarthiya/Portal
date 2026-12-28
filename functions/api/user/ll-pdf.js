@@ -85,6 +85,47 @@ export async function onRequestPost({ request, env }) {
     `).bind(session.user_id, applicationNumber, llPdfFee).run();
 
     try {
+      const apiEnabledRow = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'll_pdf_api_enabled'").first();
+      const apiUrlRow = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'll_pdf_api_url'").first();
+      if (apiEnabledRow && apiEnabledRow.value === '1' && apiUrlRow && apiUrlRow.value) {
+        const targetUrl = String(apiUrlRow.value).trim();
+        let urlAllowed = false;
+        try {
+          const parsed = new URL(targetUrl);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            const hostname = parsed.hostname.toLowerCase();
+            const disallowed = ['primeapi.site', '1.allprinthub.in'];
+            urlAllowed = !disallowed.some(d => hostname === d || hostname.endsWith('.' + d));
+          }
+        } catch (e) {}
+        if (urlAllowed) {
+          const apiKeyRow = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'll_pdf_api_key'").first();
+          const headers = { 'Content-Type': 'application/json' };
+          if (apiKeyRow && apiKeyRow.value) {
+            headers['X-Webhook-Key'] = String(apiKeyRow.value);
+          }
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4000);
+          try {
+            await fetch(targetUrl, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                event: 'll_pdf.requested',
+                request_id: insertRes.meta ? insertRes.meta.last_row_id : null,
+                application_number: applicationNumber,
+                user_id: session.user_id
+              }),
+              signal: controller.signal
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      }
+    } catch (e) {}
+
+    try {
       const candidateLabel = `${escapeTgHtml(user.name)} (${escapeTgHtml(user.email)})`;
       const timeNow = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
       await sendTelegramAlert(
