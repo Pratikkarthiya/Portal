@@ -393,7 +393,18 @@
           🔄 Refresh LL PDFs
         </button>
       </div>
-      <!-- Bulk Delete Bar for LL PDF (Day Wise / Month Wise) -->
+          <!-- LL PDF Custom API / Webhook Settings Card -->
+      <div id="llPdfApiSettingsCard" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem;padding:0.75rem 0.95rem;margin-bottom:0.85rem;background:rgba(0,113,227,0.06);border:1px solid rgba(0,113,227,0.22);border-radius:10px;">
+        <span style="font-weight:700;font-size:0.82rem;color:var(--text-primary,#f1f5f9);white-space:nowrap;">LL PDF Custom API / Webhook</span>
+        <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.8rem;cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="llPdfApiEnabled"> Enable
+        </label>
+        <input type="url" id="llPdfApiUrlInput" placeholder="https://your-api.example.com/webhook" style="flex:1;min-width:220px;padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(0,113,227,0.28);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+        <input type="password" id="llPdfApiKeyInput" placeholder="Optional API Key (leave blank to keep)" style="min-width:200px;padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(0,113,227,0.28);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+        <button type="button" onclick="saveLlPdfApiSettings()" class="btn btn-primary btn-sm" style="padding:0.38rem 0.85rem;border-radius:6px;font-weight:600;font-size:0.8rem;cursor:pointer;">Save Settings</button>
+        <span id="llPdfApiStatus" style="font-size:0.78rem;color:var(--text-secondary);"></span>
+      </div>
+  <!-- Bulk Delete Bar for LL PDF (Day Wise / Month Wise) -->
       <div id="llpdfBulkDeleteBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;padding:0.65rem 0.9rem;margin-bottom:0.85rem;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);border-radius:10px;">
         <span style="font-weight:700;font-size:0.82rem;color:#ef4444;white-space:nowrap;">Bulk Delete:</span>
         <select id="llpdfBulkDelMode" onchange="toggleLlPdfBulkDeleteMode()" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
@@ -1118,6 +1129,7 @@
       if (sectionId === 'llpdf') {
         loadAdminLlPdfRequests();
         loadAdminTgPlans();
+        loadLlPdfApiSettings();
       }
       if (sectionId === 'voterlink') {
         loadAdminVoterLink();
@@ -1562,6 +1574,58 @@
         alert('Network error: ' + err.message);
       }
     }
+    async function loadLlPdfApiSettings() {
+      const enabledEl = document.getElementById('llPdfApiEnabled');
+      const urlEl = document.getElementById('llPdfApiUrlInput');
+      const keyEl = document.getElementById('llPdfApiKeyInput');
+      const statusEl = document.getElementById('llPdfApiStatus');
+      try {
+        const res = await fetch('/api/admin/settings/ll-pdf-api');
+        const data = await res.json();
+        if (res.ok && data.success) {
+          if (enabledEl) enabledEl.checked = !!data.enabled;
+          if (urlEl) urlEl.value = data.url || '';
+          if (keyEl) {
+            keyEl.value = '';
+            keyEl.placeholder = data.hasKey ? 'Key saved (leave blank to keep)' : 'Optional API Key (leave blank to keep)';
+          }
+          if (statusEl) { statusEl.textContent = ''; }
+        }
+      } catch (e) {
+        if (statusEl) { statusEl.textContent = 'Failed to load settings.'; statusEl.style.color = '#ef4444'; }
+      }
+    }
+
+    async function saveLlPdfApiSettings() {
+      const enabledEl = document.getElementById('llPdfApiEnabled');
+      const urlEl = document.getElementById('llPdfApiUrlInput');
+      const keyEl = document.getElementById('llPdfApiKeyInput');
+      const statusEl = document.getElementById('llPdfApiStatus');
+      const enabled = enabledEl ? enabledEl.checked : false;
+      const url = urlEl ? urlEl.value.trim() : '';
+      const apiKey = keyEl ? keyEl.value.trim() : '';
+      if (statusEl) { statusEl.textContent = 'Saving...'; statusEl.style.color = 'var(--text-secondary)'; }
+      try {
+        const res = await fetch('/api/admin/settings/ll-pdf-api', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled, url, apiKey })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          if (statusEl) { statusEl.textContent = data.error || 'Failed to save settings.'; statusEl.style.color = '#ef4444'; }
+          return;
+        }
+        if (statusEl) { statusEl.textContent = 'Saved!'; statusEl.style.color = '#22c55e'; }
+        if (keyEl && apiKey) {
+          keyEl.value = '';
+          keyEl.placeholder = 'Key saved (leave blank to keep)';
+        }
+      } catch (err) {
+        if (statusEl) { statusEl.textContent = 'Network error saving settings.'; statusEl.style.color = '#ef4444'; }
+      }
+    }
+
 
     async function loadAdminLlPdfRequests() {
       try {
