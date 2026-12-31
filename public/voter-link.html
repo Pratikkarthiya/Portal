@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voter Mobile Link — KP Cyber</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a class="logo" href="/dashboard">
+      <div class="logo-icon">⚡</div>
+      <span>KP Cyber</span>
+    </a>
+    <div class="nav-links" style="overflow-x:auto;">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/applications">Applications</a>
+      <a href="/ll-pdf">LL PDF</a>
+      <a href="/voter-link" style="background:var(--accent-blue);color:#fff;border-color:var(--accent-blue);">Voter Link</a>
+      <span id="navWalletPill" style="padding:0.4rem 0.75rem;background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:8px;font-size:0.82rem;font-weight:700;white-space:nowrap;">₹0.00</span>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="dashboard">
+    <div class="dashboard-header">
+      <div>
+        <h2>Voter Mobile Link</h2>
+        <p style="font-size:0.88rem;color:var(--text-secondary);margin-top:0.2rem;">Link a mobile number to an EPIC / Voter ID and track request status.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-outline btn-sm" id="refreshBtn" onclick="loadVoterLinks()">Refresh</button>
+        <a href="/dashboard" class="btn btn-success btn-sm">+ Add Money</a>
+      </div>
+    </div>
+
+    <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+      <div class="stat-card">
+        <div class="stat-num" id="voterFeeDisplay" style="color:var(--accent-blue);">₹50.00</div>
+        <div class="stat-label">Fee per Request</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="voterWalletDisplay" style="color:#15803d;">₹0.00</div>
+        <div class="stat-label">Wallet Balance</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="voterCompletedCount">0</div>
+        <div class="stat-label">Completed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="voterPendingCount">0</div>
+        <div class="stat-label">Pending</div>
+      </div>
+    </div>
+
+    <div class="submit-card">
+      <h3>New Voter Mobile Link Request</h3>
+      <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:1rem;">The fee is automatically deducted from your wallet when you submit.</p>
+      <div class="alert alert-error" id="voterLinkError"></div>
+      <div class="alert alert-success" id="voterLinkSuccess"></div>
+
+      <form id="voterLinkForm" onsubmit="submitVoterLink(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.85rem;align-items:flex-end;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="voterEpicInput">EPIC / Voter ID Number *</label>
+          <input type="text" id="voterEpicInput" required placeholder="e.g. ABC1234567" autocomplete="off" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase()">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="voterMobileInput">Mobile Number (10 digits) *</label>
+          <input type="tel" id="voterMobileInput" required maxlength="10" pattern="[6-9][0-9]{9}" placeholder="e.g. 9876543210" autocomplete="off">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="voterNameInput">Applicant Name (Optional)</label>
+          <input type="text" id="voterNameInput" placeholder="Full Name" autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn-primary" id="voterSubmitBtn" style="padding:0.68rem 1.35rem;">
+          Submit Request
+        </button>
+      </form>
+    </div>
+
+    <div class="users-table-wrapper">
+      <div class="table-header">
+        <h3>My Voter Link Requests</h3>
+        <input type="text" id="searchInput" placeholder="Search EPIC or mobile..." oninput="renderTable()" style="padding:0.45rem 0.75rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;min-width:210px;">
+      </div>
+      <div class="table-scroll-container">
+        <table style="min-width:680px;">
+          <thead>
+            <tr>
+              <th>EPIC Number</th>
+              <th>Mobile Number</th>
+              <th>Applicant Name</th>
+              <th>Fee</th>
+              <th>Status</th>
+              <th>Remarks</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="voterRequestsList">
+            <tr><td colspan="7" class="empty-state">Loading requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let voterFee = 50;
+    let walletBalance = 0;
+    let requests = [];
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function parseUtc(s) {
+      if (!s) return null;
+      const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function fmtDate(s) {
+      const d = parseUtc(s);
+      return d ? d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+    }
+
+    function updateBalances() {
+      document.getElementById('voterFeeDisplay').textContent = '₹' + voterFee.toFixed(2);
+      document.getElementById('voterWalletDisplay').textContent = '₹' + walletBalance.toFixed(2);
+      document.getElementById('navWalletPill').textContent = '₹' + walletBalance.toFixed(2);
+    }
+
+    function renderTable() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = q
+        ? requests.filter(r =>
+            String(r.epic_number || '').toLowerCase().includes(q) ||
+            String(r.mobile_number || '').toLowerCase().includes(q) ||
+            String(r.applicant_name || '').toLowerCase().includes(q))
+        : requests;
+
+      document.getElementById('voterCompletedCount').textContent = requests.filter(r => r.status === 'completed').length;
+      document.getElementById('voterPendingCount').textContent = requests.filter(r => r.status === 'pending').length;
+
+      const tbody = document.getElementById('voterRequestsList');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">' + (q ? 'No matching requests.' : 'No Voter Mobile Link requests yet.') + '</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const st = String(r.status || 'pending').toLowerCase();
+        const badgeCls = st === 'completed' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
+        const badgeTxt = st === 'completed' ? 'Completed' : (st === 'rejected' ? 'Rejected' : 'Pending');
+        return '<tr>' +
+          '<td><strong class="cell-app-num">' + esc(r.epic_number) + '</strong></td>' +
+          '<td style="font-family:monospace;">' + esc(r.mobile_number) + '</td>' +
+          '<td>' + (r.applicant_name ? esc(r.applicant_name) : '—') + '</td>' +
+          '<td><strong>₹' + Number(r.fee_amount || 0).toFixed(2) + '</strong></td>' +
+          '<td><span class="badge ' + badgeCls + '">' + badgeTxt + '</span></td>' +
+          '<td style="font-size:0.8rem;color:var(--text-secondary);">' + (r.admin_remarks ? esc(r.admin_remarks) : '—') + '</td>' +
+          '<td style="font-size:0.8rem;color:var(--text-secondary);">' + fmtDate(r.created_at) + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function loadVoterLinks() {
+      const btn = document.getElementById('refreshBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/user/voter-mobile-link');
+        if (res.status === 401) { window.location.href = '/login'; return; }
+        const data = await res.json();
+        if (res.ok && data.success) {
+          voterFee = Number(data.fee !== undefined ? data.fee : 50);
+          requests = Array.isArray(data.requests) ? data.requests : [];
+          updateBalances();
+          renderTable();
+        }
+      } catch (e) {
+        document.getElementById('voterRequestsList').innerHTML = '<tr><td colspan="7" class="empty-state">Failed to load requests. Please refresh.</td></tr>';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function submitVoterLink(e) {
+      e.preventDefault();
+      const epicEl = document.getElementById('voterEpicInput');
+      const mobileEl = document.getElementById('voterMobileInput');
+      const nameEl = document.getElementById('voterNameInput');
+      const btn = document.getElementById('voterSubmitBtn');
+      const errEl = document.getElementById('voterLinkError');
+      const okEl = document.getElementById('voterLinkSuccess');
+      errEl.classList.remove('show');
+      okEl.classList.remove('show');
+
+      const epicNumber = epicEl.value.trim().toUpperCase();
+      const mobileNumber = mobileEl.value.trim();
+      const applicantName = nameEl.value.trim();
+
+      if (!epicNumber || epicNumber.length < 6) {
+        errEl.textContent = 'Please enter a valid EPIC number (at least 6 characters).';
+        errEl.classList.add('show');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(mobileNumber)) {
+        errEl.textContent = 'Please enter a valid 10-digit mobile number.';
+        errEl.classList.add('show');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+      try {
+        const res = await fetch('/api/user/voter-mobile-link', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ epicNumber, mobileNumber, applicantName })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          epicEl.value = '';
+          mobileEl.value = '';
+          nameEl.value = '';
+          if (data.newBalance !== undefined) walletBalance = Number(data.newBalance);
+          okEl.textContent = data.message || 'Voter Mobile Link request submitted!';
+          okEl.classList.add('show');
+          await loadVoterLinks();
+        } else {
+          errEl.textContent = data.error || 'Failed to submit request.';
+          errEl.classList.add('show');
+        }
+      } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Request';
+      }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    }
+
+    fetch('/api/auth/me').then(r => r.json()).then(data => {
+      if (!data.loggedIn || data.userType !== 'user') {
+        window.location.href = '/login';
+        return;
+      }
+      if (data.user && data.user.wallet_balance !== undefined) {
+        walletBalance = Number(data.user.wallet_balance);
+        updateBalances();
+      }
+      loadVoterLinks();
+    }).catch(() => { window.location.href = '/login'; });
+  </script>
+</body>
+</html>
