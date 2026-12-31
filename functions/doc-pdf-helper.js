@@ -240,7 +240,7 @@ function resolveTemplateUrl(targetUrl, cfg, apiKey, docNumber, dob) {
   const dobDmy = toDobDmy(dobStr);
   return targetUrl
     .replace(/\{(your_key|key)\}/gi, () => encodeURIComponent(apiKey))
-    .replace(/\{(rcNum|rc_no|rcNumber|vehNum|regNo|dlNum|dl_no|dlNumber|applNum|app_no|number)\}/gi, () => encodeURIComponent(docNumber))
+    .replace(/\{(rc|rcNum|rc_no|rcNumber|vehNum|regNo|dl|dlNum|dl_no|dlNumber|applNum|app_no|number)\}/gi, () => encodeURIComponent(docNumber))
     .replace(/\{(dob_dmy|dobDmy)\}/gi, () => encodeURIComponent(dobDmy))
     .replace(/\{(dob|date_of_birth|dateOfBirth|dob_ymd)\}/gi, () => encodeURIComponent(dobStr));
 }
@@ -302,8 +302,12 @@ export async function handleDocUserPost(request, env, cfg) {
     if (!docNumber || docNumber.length < 6) {
       return jsonResponse({ error: `Please enter a valid ${cfg.key.toUpperCase()} number (at least 6 characters).` }, 400);
     }
-    if (cfg.hasDob && !dob) {
-      return jsonResponse({ error: 'Please enter Date of Birth for DL PDF.' }, 400);
+
+    const apiEnabled = (await getSetting(env, cfg.apiEnabledKey)) === '1';
+    const configuredTargetUrl = (await getSetting(env, cfg.apiUrlKey)).trim();
+    const dobRequiredByApi = cfg.hasDob && apiEnabled && configuredTargetUrl && /\{(dob|dob_dmy|dobDmy|dob_ymd|date_of_birth|dateOfBirth)\}/i.test(configuredTargetUrl);
+    if (dobRequiredByApi && !dob) {
+      return jsonResponse({ error: 'Please enter Date of Birth for this DL PDF API.' }, 400);
     }
 
     const fee = await getEffectiveDocFee(env, cfg, session.user_id);
@@ -357,12 +361,11 @@ export async function handleDocUserPost(request, env, cfg) {
 
     // Dispatch to configured Custom API / Webhook
     try {
-      const apiEnabled = (await getSetting(env, cfg.apiEnabledKey)) === '1';
-      const targetUrl = (await getSetting(env, cfg.apiUrlKey)).trim();
+      const targetUrl = configuredTargetUrl;
       if (apiEnabled && targetUrl && isValidHttpUrl(targetUrl)) {
         const storedKey = (await getSetting(env, cfg.apiKeySetting)).trim();
         const apiKey = storedKey || String(env[cfg.apiKeyEnv] || '').trim();
-        const isTemplateGet = /\{(your_key|key|rcNum|rc_no|rcNumber|vehNum|regNo|dlNum|dl_no|dlNumber|dob|dob_dmy|dobDmy|dob_ymd|date_of_birth|dateOfBirth|applNum|app_no|number)\}/i.test(targetUrl);
+        const isTemplateGet = /\{(your_key|key|rc|rcNum|rc_no|rcNumber|vehNum|regNo|dl|dlNum|dl_no|dlNumber|dob|dob_dmy|dobDmy|dob_ymd|date_of_birth|dateOfBirth|applNum|app_no|number)\}/i.test(targetUrl);
 
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), isTemplateGet ? 25000 : 5000);
