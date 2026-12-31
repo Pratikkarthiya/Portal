@@ -1,18 +1,10 @@
 import { getSession, jsonResponse } from '../../../utils.js';
 
-const DISALLOWED_DOMAINS = ['primeapi.site', '1.allprinthub.in'];
-
 function isDisallowedUrl(urlString) {
   try {
     const parsed = new URL(urlString);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return { invalid: true, reason: 'API / Webhook URL must start with http:// or https://' };
-    }
-    const hostname = parsed.hostname.toLowerCase();
-    for (const domain of DISALLOWED_DOMAINS) {
-      if (hostname === domain || hostname.endsWith('.' + domain)) {
-        return { invalid: true, reason: `Domain ${domain} is not allowed for LL PDF API / Webhook URLs.` };
-      }
     }
     return { invalid: false };
   } catch {
