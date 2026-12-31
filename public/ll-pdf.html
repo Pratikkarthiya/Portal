@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LL PDF — KP Cyber</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a class="logo" href="/dashboard">
+      <div class="logo-icon">⚡</div>
+      <span>KP Cyber</span>
+    </a>
+    <div class="nav-links" style="overflow-x:auto;">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/applications">Applications</a>
+      <a href="/ll-pdf" style="background:var(--accent-blue);color:#fff;border-color:var(--accent-blue);">LL PDF</a>
+      <a href="/voter-link">Voter Link</a>
+      <span id="navWalletPill" style="padding:0.4rem 0.75rem;background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:8px;font-size:0.82rem;font-weight:700;white-space:nowrap;">₹0.00</span>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="dashboard">
+    <div class="dashboard-header">
+      <div>
+        <h2>LL PDF Requests</h2>
+        <p style="font-size:0.88rem;color:var(--text-secondary);margin-top:0.2rem;">Request Learner's Licence PDFs and download completed files instantly.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-outline btn-sm" id="refreshBtn" onclick="loadLlPdf()">Refresh</button>
+        <a href="/dashboard" class="btn btn-success btn-sm">+ Add Money</a>
+      </div>
+    </div>
+
+    <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+      <div class="stat-card">
+        <div class="stat-num" id="llPdfFeeDisplay" style="color:var(--accent-blue);">₹20.00</div>
+        <div class="stat-label">Fee per LL PDF</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="llPdfWalletDisplay" style="color:#15803d;">₹0.00</div>
+        <div class="stat-label">Wallet Balance</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="llPdfReadyCount">0</div>
+        <div class="stat-label">Ready to Download</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="llPdfPendingCount">0</div>
+        <div class="stat-label">Pending</div>
+      </div>
+    </div>
+
+    <div class="submit-card">
+      <h3>Request New LL PDF</h3>
+      <p id="llPdfModeHint" style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:1rem;">Only approved applications can be submitted for LL PDF.</p>
+      <div class="alert alert-error" id="llPdfError"></div>
+      <div class="alert alert-success" id="llPdfSuccess"></div>
+
+      <form id="llPdfForm" onsubmit="submitLlPdf(event)" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
+        <div class="form-group" style="flex:1;min-width:240px;margin-bottom:0;">
+          <label for="llPdfAppNumberInput">Application Number *</label>
+          <input type="text" id="llPdfAppNumberInput" required placeholder="e.g. 1234567890" autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn-primary" id="llPdfSubmitBtn" style="padding:0.68rem 1.35rem;">
+          Request LL PDF (₹20.00)
+        </button>
+      </form>
+    </div>
+
+    <div class="users-table-wrapper">
+      <div class="table-header">
+        <h3>My LL PDF History</h3>
+        <input type="text" id="searchInput" placeholder="Search app number..." oninput="renderTable()" style="padding:0.45rem 0.75rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;min-width:200px;">
+      </div>
+      <div class="table-scroll-container">
+        <table style="min-width:680px;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Application Number</th>
+              <th>Fee</th>
+              <th>Requested On</th>
+              <th>Remarks</th>
+              <th>Status</th>
+              <th>Download</th>
+            </tr>
+          </thead>
+          <tbody id="llPdfListBody">
+            <tr><td colspan="7" class="empty-state">Loading LL PDF requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let llPdfFee = 20;
+    let walletBalance = 0;
+    let requests = [];
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function parseUtc(s) {
+      if (!s) return null;
+      const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function fmtDate(s) {
+      const d = parseUtc(s);
+      return d ? d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+    }
+
+    function updateBalances() {
+      document.getElementById('llPdfFeeDisplay').textContent = '₹' + llPdfFee.toFixed(2);
+      document.getElementById('llPdfWalletDisplay').textContent = '₹' + walletBalance.toFixed(2);
+      document.getElementById('navWalletPill').textContent = '₹' + walletBalance.toFixed(2);
+      const btn = document.getElementById('llPdfSubmitBtn');
+      if (btn && !btn.disabled) btn.textContent = 'Request LL PDF (₹' + llPdfFee.toFixed(2) + ')';
+    }
+
+    function renderTable() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = q ? requests.filter(r => String(r.application_number || '').toLowerCase().includes(q)) : requests;
+
+      document.getElementById('llPdfReadyCount').textContent = requests.filter(r => r.status === 'completed').length;
+      document.getElementById('llPdfPendingCount').textContent = requests.filter(r => r.status === 'pending').length;
+
+      const tbody = document.getElementById('llPdfListBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">' + (q ? 'No matching LL PDF requests.' : 'No LL PDF requests yet. Enter an Application Number above.') + '</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((r, i) => {
+        const st = String(r.status || 'pending').toLowerCase();
+        const badgeCls = st === 'completed' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
+        const badgeTxt = st === 'completed' ? 'Ready' : (st === 'rejected' ? 'Refunded' : 'Pending');
+        const safeUrl = r.pdf_url && (/^(https?:\/\/|\/api\/files\/|data:application\/pdf;base64,)/i.test(String(r.pdf_url))) ? esc(r.pdf_url) : '';
+        const dlHtml = safeUrl
+          ? '<a href="' + safeUrl + '" download="LL_' + esc(r.application_number) + '.pdf" target="_blank" rel="noopener" class="btn btn-success btn-sm">Download PDF</a>'
+          : '<span style="font-size:0.78rem;color:var(--text-tertiary);">' + (st === 'rejected' ? 'Unavailable' : 'Processing') + '</span>';
+
+        return '<tr>' +
+          '<td>' + (i + 1) + '</td>' +
+          '<td><strong class="cell-app-num">' + esc(r.application_number) + '</strong></td>' +
+          '<td><strong>₹' + Number(r.fee_amount || 0).toFixed(2) + '</strong></td>' +
+          '<td style="font-size:0.8rem;color:var(--text-secondary);">' + fmtDate(r.created_at) + '</td>' +
+          '<td style="font-size:0.8rem;color:var(--text-secondary);">' + (r.admin_remarks ? esc(r.admin_remarks) : '—') + '</td>' +
+          '<td><span class="badge ' + badgeCls + '">' + badgeTxt + '</span></td>' +
+          '<td>' + dlHtml + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function loadLlPdf() {
+      const btn = document.getElementById('refreshBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/user/ll-pdf');
+        if (res.status === 401) { window.location.href = '/login'; return; }
+        const data = await res.json();
+        if (res.ok && data.success) {
+          llPdfFee = Number(data.llPdfFee ?? 20);
+          walletBalance = Number(data.walletBalance ?? 0);
+          requests = Array.isArray(data.requests) ? data.requests : [];
+          document.getElementById('llPdfModeHint').textContent = data.llPdfMode === 'all'
+            ? 'All valid 8-16 digit application numbers can be submitted for LL PDF.'
+            : 'Only approved applications can be submitted for LL PDF.';
+          updateBalances();
+          renderTable();
+        }
+      } catch (e) {
+        document.getElementById('llPdfListBody').innerHTML = '<tr><td colspan="7" class="empty-state">Failed to load requests. Please refresh.</td></tr>';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function submitLlPdf(e) {
+      e.preventDefault();
+      const inp = document.getElementById('llPdfAppNumberInput');
+      const btn = document.getElementById('llPdfSubmitBtn');
+      const errEl = document.getElementById('llPdfError');
+      const okEl = document.getElementById('llPdfSuccess');
+      errEl.classList.remove('show');
+      okEl.classList.remove('show');
+
+      const applicationNumber = inp.value.trim();
+      if (!applicationNumber) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+      try {
+        const res = await fetch('/api/user/ll-pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ applicationNumber })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          inp.value = '';
+          if (data.walletBalance !== undefined) walletBalance = Number(data.walletBalance);
+          okEl.textContent = data.message || 'LL PDF request submitted!';
+          okEl.classList.add('show');
+          await loadLlPdf();
+        } else {
+          errEl.textContent = data.error || 'Request failed.';
+          errEl.classList.add('show');
+        }
+      } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        updateBalances();
+      }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    }
+
+    fetch('/api/auth/me').then(r => r.json()).then(data => {
+      if (!data.loggedIn || data.userType !== 'user') {
+        window.location.href = '/login';
+        return;
+      }
+      if (data.user && data.user.wallet_balance !== undefined) {
+        walletBalance = Number(data.user.wallet_balance);
+        updateBalances();
+      }
+      loadLlPdf();
+    }).catch(() => { window.location.href = '/login'; });
+  </script>
+</body>
+</html>
