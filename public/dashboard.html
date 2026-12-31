@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Candidate Portal — KP Cyber</title>
   <link rel="stylesheet" href="/style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     /* Modern User-Friendly Dashboard Enhancements */
     .kp-hero-grid {
@@ -2130,7 +2130,7 @@
 
       list.innerHTML = filtered.map(app => `
         <div class="app-card" style="${app.status === 'correction' ? 'border-color: rgba(245, 158, 11, 0.45); box-shadow: 0 4px 18px rgba(245, 158, 11, 0.14);' : ''}">
-          ${app.photo_url ? `<a href="${app.photo_url}" target="_blank" title="View Full Photo"><img src="${app.photo_url}" alt="App Photo" class="app-thumb"></a>` : ''}
+          ${app.photo_url ? `<a href="${app.photo_url}" target="_blank" title="View Full Photo"><img src="${app.photo_url}" loading="lazy" decoding="async" alt="App Photo" class="app-thumb"></a>` : ''}
           <div class="app-info">
             <div class="app-num">${app.application_number}</div>
             <div class="app-meta">DOB: <strong>${app.date_of_birth}</strong> &nbsp;•&nbsp; Submitted: ${parseUtcDate(app.submitted_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</div>
@@ -2159,7 +2159,7 @@
               <div style="margin-top:0.65rem;padding:0.65rem 0.85rem;background:rgba(52,199,89,0.12);border:1px solid rgba(52,199,89,0.35);border-radius:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
                 <div style="display:flex;align-items:center;gap:0.75rem;">
                   <a href="${app.result_photo_url}" target="_blank" title="Enlarge Result Photo">
-                    <img src="${app.result_photo_url}" alt="Result Slip" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1.5px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.12);">
+                    <img src="${app.result_photo_url}" loading="lazy" decoding="async" alt="Result Slip" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">
                   </a>
                   <div>
                     <div style="font-weight:700;font-size:0.88rem;color:#15803d;">📄 Result / Admit Card Ready!</div>
