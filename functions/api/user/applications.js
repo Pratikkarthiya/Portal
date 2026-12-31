@@ -1,4 +1,4 @@
-import { getSession, jsonResponse, arrayBufferToBase64, sendTelegramAlert, escapeTgHtml, getPortalShutdownState, getUpiConfig } from '../../utils.js';
+import { getSession, jsonResponse, arrayBufferToBase64, sendTelegramAlert, escapeTgHtml, getPortalShutdownState, getUpiConfig, getPhotoRequirementState } from '../../utils.js';
 
 async function sendApplicationWebhook(env, payload) {
   try {
@@ -101,25 +101,29 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ error: 'Missing required application fields' }, 400);
     }
 
-    if (!photo) {
+    const photoState = await getPhotoRequirementState(env);
+    const hasPhoto = Boolean(photo && photo.size > 0);
+    if (!hasPhoto && !photoState.photoOptional) {
       return jsonResponse({ error: 'Photo is required' }, 400);
     }
 
-    if (photo.size > 12 * 1024 * 1024) {
-      return jsonResponse({ error: 'Photo exceeds 10 MB limit. Please select a photo up to 10 MB.' }, 400);
-    }
-
     let photoUrl = '';
-    const photoKey = `photo-${Date.now()}-${Math.round(Math.random() * 1e9)}.jpg`;
-    if (env.UPLOADS) {
-      await env.UPLOADS.put(photoKey, await photo.arrayBuffer(), {
-        httpMetadata: { contentType: photo.type || 'image/jpeg' }
-      });
-      photoUrl = `/api/files/${photoKey}`;
-    } else {
-      const buffer = await photo.arrayBuffer();
-      const base64 = arrayBufferToBase64(buffer);
-      photoUrl = `data:${photo.type || 'image/jpeg'};base64,${base64}`;
+    if (hasPhoto) {
+      if (photo.size > 12 * 1024 * 1024) {
+        return jsonResponse({ error: 'Photo exceeds 10 MB limit. Please select a photo up to 10 MB.' }, 400);
+      }
+
+      const photoKey = `photo-${Date.now()}-${Math.round(Math.random() * 1e9)}.jpg`;
+      if (env.UPLOADS) {
+        await env.UPLOADS.put(photoKey, await photo.arrayBuffer(), {
+          httpMetadata: { contentType: photo.type || 'image/jpeg' }
+        });
+        photoUrl = `/api/files/${photoKey}`;
+      } else {
+        const buffer = await photo.arrayBuffer();
+        const base64 = arrayBufferToBase64(buffer);
+        photoUrl = `data:${photo.type || 'image/jpeg'};base64,${base64}`;
+      }
     }
 
     let screenshotUrl = '';
