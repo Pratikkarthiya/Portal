@@ -22,6 +22,7 @@
           <button class="btn btn-sm" id="portalNoticeNavBtn" onclick="closeAdminMenu(); openNoticeSettingsModal()" style="width:100%;justify-content:flex-start;background:rgba(0,113,227,0.12);color:var(--accent-blue);border:1px solid rgba(0,113,227,0.28);font-weight:700;border-radius:10px;" title="Publish an announcement popup to all users">📢 Notice</button>
           <button class="btn btn-sm" id="portalShutdownBtn" onclick="closeAdminMenu(); togglePortalShutdown()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Stop or resume all user work">🟢 Portal Online (Shutdown)</button>
           <button class="btn btn-sm" id="registrationToggleBtn" onclick="closeAdminMenu(); toggleRegistrationStatus()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Open or stop new user self-registration">🟢 Registration Open</button>
+          <button class="btn btn-sm" id="photoToggleBtn" onclick="closeAdminMenu(); togglePhotoRequirement()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Make applicant photo required or optional">📷 Photo Required</button>
           <button class="btn btn-primary btn-sm" onclick="closeAdminMenu(); openCreateUserModal()" style="width:100%;justify-content:flex-start;border-radius:10px;">➕ Provision User ID</button>
           <button class="btn btn-sm" onclick="closeAdminMenu(); openOperatorsModal()" style="width:100%;justify-content:flex-start;background:rgba(88,86,214,0.14);color:#5856d6;border:1px solid rgba(88,86,214,0.28);font-weight:700;border-radius:10px;" title="Create Operator IDs (view &amp; approve/reject applications only)">👷 Operator IDs</button>
           <button class="btn btn-sm" onclick="closeAdminMenu(); openUpiSettingsModal()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.14);color:#15803d;border:1px solid rgba(52,199,89,0.28);font-weight:700;border-radius:10px;" title="Change Payment Gateway UPI ID and Merchant Name">💳 UPI Settings</button>
@@ -1155,7 +1156,7 @@
         window.location.href = '/admin/login';
         return;
       }
-      Promise.all([loadStats(), loadUsers(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings(), loadDefaultRate()]);
+      Promise.all([loadStats(), loadUsers(), loadShutdownStatus(), loadRegistrationStatus(), loadPhotoRequirementStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings(), loadDefaultRate()]);
       startAdminAutoSync();
       loadWebhookSettings(); loadWebhookLogs();
     });
@@ -1843,6 +1844,60 @@
           renderRegistrationButton();
         }
       } catch (e) {}
+    }
+
+    let currentPhotoOptional = false;
+
+    async function loadPhotoRequirementStatus() {
+      try {
+        const res = await fetch('/api/admin/settings/photo-required');
+        const data = await res.json();
+        if (res.ok && data.success) {
+          currentPhotoOptional = !!data.photoOptional;
+          renderPhotoToggleButton();
+        }
+      } catch (e) {}
+    }
+
+    function renderPhotoToggleButton() {
+      const btn = document.getElementById('photoToggleBtn');
+      if (!btn) return;
+      if (currentPhotoOptional) {
+        btn.style.background = '#fef3c7';
+        btn.style.color = '#b45309';
+        btn.style.border = '1px solid #fcd34d';
+        btn.textContent = '📷 Photo Optional (Require)';
+      } else {
+        btn.style.background = 'rgba(52,199,89,0.16)';
+        btn.style.color = '#15803d';
+        btn.style.border = '1px solid rgba(52,199,89,0.35)';
+        btn.textContent = '📷 Photo Required (Optional)';
+      }
+    }
+
+    async function togglePhotoRequirement() {
+      const btn = document.getElementById('photoToggleBtn');
+      const nextState = !currentPhotoOptional;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/settings/photo-required', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photoOptional: nextState })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          currentPhotoOptional = !!data.photoOptional;
+          renderPhotoToggleButton();
+          alert(data.statusText || 'Photo setting updated!');
+        } else {
+          alert(data.error || 'Failed to update photo setting.');
+        }
+      } catch (e) {
+        alert('Error updating photo setting: ' + e.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function renderRegistrationButton() {
