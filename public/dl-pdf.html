@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DL PDF — KP Cyber</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a class="logo" href="/dashboard">
+      <div class="logo-icon">⚡</div>
+      <span>KP Cyber</span>
+    </a>
+    <div class="nav-links" style="overflow-x:auto;">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/applications">Applications</a>
+      <a href="/ll-pdf">LL PDF</a>
+      <a href="/rc-pdf">RC PDF</a>
+      <a href="/dl-pdf" style="background:var(--accent-blue);color:#fff;border-color:var(--accent-blue);">DL PDF</a>
+      <a href="/voter-link">Voter Link</a>
+      <span id="navWalletPill" style="padding:0.4rem 0.75rem;background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:8px;font-size:0.82rem;font-weight:700;white-space:nowrap;">₹0.00</span>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="dashboard">
+    <div class="dashboard-header">
+      <div>
+        <h2>DL PDF Download</h2>
+        <p style="font-size:0.88rem;color:var(--text-secondary);margin-top:0.2rem;">Enter Driving Licence number and Date of Birth to fetch and download the DL PDF.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-outline btn-sm" id="refreshBtn" onclick="loadDlPdf()">Refresh</button>
+        <a href="/dashboard" class="btn btn-success btn-sm">+ Add Money</a>
+      </div>
+    </div>
+
+    <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+      <div class="stat-card">
+        <div class="stat-num" id="dlFeeDisplay" style="color:var(--accent-blue);">₹20.00</div>
+        <div class="stat-label">Fee per DL PDF</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="dlWalletDisplay" style="color:#15803d;">₹0.00</div>
+        <div class="stat-label">Wallet Balance</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="dlReadyCount">0</div>
+        <div class="stat-label">Ready</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="dlPendingCount">0</div>
+        <div class="stat-label">Pending</div>
+      </div>
+    </div>
+
+    <div class="submit-card">
+      <h3>Request DL PDF</h3>
+      <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:1rem;">The fee is automatically deducted from your wallet when submitted.</p>
+      <div class="alert alert-error" id="dlError"></div>
+      <div class="alert alert-success" id="dlSuccess"></div>
+
+      <form id="dlForm" onsubmit="submitDlPdf(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.85rem;align-items:flex-end;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="dlNumberInput">Driving Licence (DL) Number *</label>
+          <input type="text" id="dlNumberInput" required placeholder="e.g. GJ0120200012345" autocomplete="off" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="dlDobInput">Date of Birth *</label>
+          <input type="date" id="dlDobInput" required>
+        </div>
+        <button type="submit" class="btn btn-primary" id="dlSubmitBtn" style="padding:0.68rem 1.35rem;">
+          Request DL PDF (₹20.00)
+        </button>
+      </form>
+    </div>
+
+    <div class="users-table-wrapper">
+      <div class="table-header">
+        <h3>My DL PDF History</h3>
+        <input type="text" id="searchInput" placeholder="Search DL number..." oninput="renderTable()" style="padding:0.45rem 0.75rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;min-width:200px;">
+      </div>
+      <div class="table-scroll-container">
+        <table style="min-width:720px;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>DL Number</th>
+              <th>DOB</th>
+              <th>Fee</th>
+              <th>Requested On</th>
+              <th>Remarks</th>
+              <th>Status</th>
+              <th>Download</th>
+            </tr>
+          </thead>
+          <tbody id="dlListBody">
+            <tr><td colspan="8" class="empty-state">Loading DL PDF requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let dlFee = 20;
+    let walletBalance = 0;
+    let requests = [];
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function parseUtc(s) {
+      if (!s) return null;
+      const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function fmtDate(s) {
+      const d = parseUtc(s);
+      return d ? d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+    }
+
+    function updateBalances() {
+      document.getElementById('dlFeeDisplay').textContent = '₹' + dlFee.toFixed(2);
+      document.getElementById('dlWalletDisplay').textContent = '₹' + walletBalance.toFixed(2);
+      document.getElementById('navWalletPill').textContent = '₹' + walletBalance.toFixed(2);
+      const btn = document.getElementById('dlSubmitBtn');
+      if (btn && !btn.disabled) btn.textContent = 'Request DL PDF (₹' + dlFee.toFixed(2) + ')';
+    }
+
+    function renderTable() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = q ? requests.filter(r => String(r.doc_number || '').toLowerCase().includes(q)) : requests;
+
+      document.getElementById('dlReadyCount').textContent = requests.filter(r => r.status === 'completed').length;
+      document.getElementById('dlPendingCount').textContent = requests.filter(r => r.status === 'pending').length;
+
+      const tbody = document.getElementById('dlListBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty-state">' + (q ? 'No matching DL PDF requests.' : 'No DL PDF requests yet. Enter a DL Number and DOB above.') + '</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((r, i) => {
+        const st = String(r.status || 'pending').toLowerCase();
+        const badgeCls = st === 'completed' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
+        const badgeTxt = st === 'completed' ? 'Ready' : (st === 'rejected' ? 'Refunded' : 'Pending');
+        const safeUrl = r.pdf_url && (/^(https?:\/\/|\/api\/files\/|data:application\/pdf;base64,)/i.test(String(r.pdf_url))) ? esc(r.pdf_url) : '';
+        const dlHtml = safeUrl
+          ? '<a href="' + safeUrl + '" download="DL_' + esc(r.doc_number) + '.pdf" target="_blank" rel="noopener" class="btn btn-success btn-sm">Download PDF</a>'
+          : '<span style="font-size:0.78rem;color:var(--text-tertiary);">' + (st === 'rejected' ? 'Unavailable' : 'Processing') + '</span>';
+
+        return '<tr>' +
+          '<td>' + (i + 1) + '</td>' +
+          '<td><strong class="cell-app-num">' + esc(r.doc_number) + '</strong></td>' +
+          '<td style="font-family:monospace;font-size:0.82rem;">' + esc(r.date_of_birth || '—') + '</td>' +
+          '<td><strong>₹' + Number(r.fee_amount || 0).toFixed(2) + '</strong></td>' +
+          '<td style="font-size:0.8rem;color:var(--text-secondary);">' + fmtDate(r.created_at) + '</td>' +
+          '<td style="font-size:0.8rem;color:var(--text-secondary);">' + (r.admin_remarks ? esc(r.admin_remarks) : '—') + '</td>' +
+          '<td><span class="badge ' + badgeCls + '">' + badgeTxt + '</span></td>' +
+          '<td>' + dlHtml + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function loadDlPdf() {
+      const btn = document.getElementById('refreshBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/user/dl-pdf');
+        if (res.status === 401) { window.location.href = '/login'; return; }
+        const data = await res.json();
+        if (res.ok && data.success) {
+          dlFee = Number(data.fee ?? 20);
+          walletBalance = Number(data.walletBalance ?? 0);
+          requests = Array.isArray(data.requests) ? data.requests : [];
+          updateBalances();
+          renderTable();
+        }
+      } catch (e) {
+        document.getElementById('dlListBody').innerHTML = '<tr><td colspan="8" class="empty-state">Failed to load requests. Please refresh.</td></tr>';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function submitDlPdf(e) {
+      e.preventDefault();
+      const numEl = document.getElementById('dlNumberInput');
+      const dobEl = document.getElementById('dlDobInput');
+      const btn = document.getElementById('dlSubmitBtn');
+      const errEl = document.getElementById('dlError');
+      const okEl = document.getElementById('dlSuccess');
+      errEl.classList.remove('show');
+      okEl.classList.remove('show');
+
+      const dlNumber = numEl.value.trim().toUpperCase().replace(/\s+/g, '');
+      const dateOfBirth = dobEl.value.trim();
+      if (dlNumber.length < 6 || !dateOfBirth) {
+        errEl.textContent = 'Please enter a valid DL number and Date of Birth.';
+        errEl.classList.add('show');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+      try {
+        const res = await fetch('/api/user/dl-pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dlNumber, dateOfBirth })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          numEl.value = '';
+          dobEl.value = '';
+          if (data.walletBalance !== undefined) walletBalance = Number(data.walletBalance);
+          okEl.textContent = data.message || 'DL PDF request submitted!';
+          okEl.classList.add('show');
+          await loadDlPdf();
+        } else {
+          errEl.textContent = data.error || 'Request failed.';
+          errEl.classList.add('show');
+        }
+      } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        updateBalances();
+      }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    }
+
+    fetch('/api/auth/me').then(r => r.json()).then(data => {
+      if (!data.loggedIn || data.userType !== 'user') {
+        window.location.href = '/login';
+        return;
+      }
+      if (data.user && data.user.wallet_balance !== undefined) {
+        walletBalance = Number(data.user.wallet_balance);
+        updateBalances();
+      }
+      loadDlPdf();
+    }).catch(() => { window.location.href = '/login'; });
+  </script>
+</body>
+</html>
