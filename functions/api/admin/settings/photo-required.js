@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
     success: true,
     photoOptional,
     statusText: photoOptional
-      ? 'Photo upload is now OPTIONAL for new applications.'
-      : 'Photo upload is now REQUIRED for new applications.'
+      ? 'Photo upload is now OPTIONAL for all users.'
+      : 'Photo upload is now REQUIRED for all users.'
   });
 }
