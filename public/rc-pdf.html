@@ -144,8 +144,12 @@
         const badgeCls = st === 'completed' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
         const badgeTxt = st === 'completed' ? 'Ready' : (st === 'rejected' ? 'Refunded' : 'Pending');
         const safeUrl = r.pdf_url && (/^(https?:\/\/|\/api\/files\/|data:application\/pdf;base64,)/i.test(String(r.pdf_url))) ? esc(r.pdf_url) : '';
-        const dlHtml = safeUrl
-          ? '<a href="' + safeUrl + '" download="RC_' + esc(r.doc_number) + '.pdf" target="_blank" rel="noopener" class="btn btn-success btn-sm">Download PDF</a>'
+        const safeUrlV2 = r.pdf_url_v2 && (/^(https?:\/\/|\/api\/files\/|data:application\/pdf;base64,)/i.test(String(r.pdf_url_v2))) ? esc(r.pdf_url_v2) : '';
+        const dlHtml = (safeUrl || safeUrlV2)
+          ? '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
+              (safeUrl ? '<a href="' + safeUrl + '" download="RC_' + esc(r.doc_number) + '_v1.pdf" target="_blank" rel="noopener" class="btn btn-success btn-sm">' + (safeUrlV2 ? 'PDF v1' : 'Download PDF') + '</a>' : '') +
+              (safeUrlV2 ? '<a href="' + safeUrlV2 + '" download="RC_' + esc(r.doc_number) + '_v2.pdf" target="_blank" rel="noopener" class="btn btn-outline btn-sm">PDF v2</a>' : '') +
+            '</div>'
           : '<span style="font-size:0.78rem;color:var(--text-tertiary);">' + (st === 'rejected' ? 'Unavailable' : 'Processing') + '</span>';
 
         return '<tr>' +
