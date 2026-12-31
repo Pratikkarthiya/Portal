@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Applications — KP Cyber</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a class="logo" href="/dashboard">
+      <div class="logo-icon">⚡</div>
+      <span>KP Cyber</span>
+    </a>
+    <div class="nav-links" style="overflow-x:auto;">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/applications" style="background:var(--accent-blue);color:#fff;border-color:var(--accent-blue);">Applications</a>
+      <a href="/ll-pdf">LL PDF</a>
+      <a href="/voter-link">Voter Link</a>
+      <span id="navWalletPill" style="padding:0.4rem 0.75rem;background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:8px;font-size:0.82rem;font-weight:700;white-space:nowrap;">₹0.00</span>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="dashboard">
+    <div class="dashboard-header">
+      <div>
+        <h2>Applications</h2>
+        <p style="font-size:0.88rem;color:var(--text-secondary);margin-top:0.2rem;">Submit new applications and track approval status in one lightweight page.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-outline btn-sm" id="refreshBtn" onclick="refreshAll()">Refresh</button>
+        <a href="/dashboard" class="btn btn-success btn-sm">+ Add Money / Pay UPI</a>
+      </div>
+    </div>
+
+    <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">
+      <div class="stat-card" onclick="setFilter('all')" style="cursor:pointer;">
+        <div class="stat-num" id="statTotal">0</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card" onclick="setFilter('pending')" style="cursor:pointer;">
+        <div class="stat-num" id="statPending" style="color:var(--accent-orange);">0</div>
+        <div class="stat-label">Pending</div>
+      </div>
+      <div class="stat-card" onclick="setFilter('processing')" style="cursor:pointer;">
+        <div class="stat-num" id="statProcessing" style="color:var(--accent-blue);">0</div>
+        <div class="stat-label">Processing</div>
+      </div>
+      <div class="stat-card" onclick="setFilter('approved')" style="cursor:pointer;">
+        <div class="stat-num" id="statApproved" style="color:#15803d;">0</div>
+        <div class="stat-label">Approved</div>
+      </div>
+      <div class="stat-card" onclick="setFilter('correction')" style="cursor:pointer;">
+        <div class="stat-num" id="statCorrection" style="color:#c2410c;">0</div>
+        <div class="stat-label">Correction</div>
+      </div>
+    </div>
+
+    <div class="submit-card">
+      <h3>Submit New Application</h3>
+      <p id="feeHint" style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:1rem;">Wallet balance is used automatically when available.</p>
+      <div class="alert alert-error" id="submitError"></div>
+      <div class="alert alert-success" id="submitSuccess"></div>
+
+      <form id="submitForm" enctype="multipart/form-data">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="appNumberInput">Application Number *</label>
+            <input type="text" name="applicationNumber" id="appNumberInput" required placeholder="e.g. 1234567890" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="dobInput">Date of Birth *</label>
+            <input type="date" name="dateOfBirth" id="dobInput" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="appPasswordInput">Application Password *</label>
+            <input type="password" name="appPassword" id="appPasswordInput" required placeholder="Enter application password" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="stateInput">State / Union Territory *</label>
+            <select name="state" id="stateInput" required>
+              <option value="">-- Select State / Union Territory --</option>
+              <optgroup label="States">
+                <option value="Andhra Pradesh">Andhra Pradesh</option>
+                <option value="Arunachal Pradesh">Arunachal Pradesh</option>
+                <option value="Assam">Assam</option>
+                <option value="Bihar">Bihar</option>
+                <option value="Chhattisgarh">Chhattisgarh</option>
+                <option value="Goa">Goa</option>
+                <option value="Gujarat">Gujarat</option>
+                <option value="Haryana">Haryana</option>
+                <option value="Himachal Pradesh">Himachal Pradesh</option>
+                <option value="Jharkhand">Jharkhand</option>
+                <option value="Karnataka">Karnataka</option>
+                <option value="Kerala">Kerala</option>
+                <option value="Madhya Pradesh">Madhya Pradesh</option>
+                <option value="Maharashtra">Maharashtra</option>
+                <option value="Manipur">Manipur</option>
+                <option value="Meghalaya">Meghalaya</option>
+                <option value="Mizoram">Mizoram</option>
+                <option value="Nagaland">Nagaland</option>
+                <option value="Odisha">Odisha</option>
+                <option value="Punjab">Punjab</option>
+                <option value="Rajasthan">Rajasthan</option>
+                <option value="Sikkim">Sikkim</option>
+                <option value="Tamil Nadu">Tamil Nadu</option>
+                <option value="Telangana">Telangana</option>
+                <option value="Tripura">Tripura</option>
+                <option value="Uttar Pradesh">Uttar Pradesh</option>
+                <option value="Uttarakhand">Uttarakhand</option>
+                <option value="West Bengal">West Bengal</option>
+              </optgroup>
+              <optgroup label="Union Territories">
+                <option value="Andaman and Nicobar Islands">Andaman and Nicobar Islands</option>
+                <option value="Chandigarh">Chandigarh</option>
+                <option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option>
+                <option value="Delhi">Delhi</option>
+                <option value="Jammu and Kashmir">Jammu and Kashmir</option>
+                <option value="Ladakh">Ladakh</option>
+                <option value="Lakshadweep">Lakshadweep</option>
+                <option value="Puducherry">Puducherry</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="photoInput">Applicant Photo (JPG/PNG, up to 10 MB) *</label>
+          <input type="file" name="photo" id="photoInput" accept="image/*" required onchange="previewPhoto(this)">
+          <div class="photo-preview-box" id="photoPreviewBox">
+            <img id="photoPreviewImg" src="" alt="Preview">
+            <span id="photoPreviewName" style="font-size:0.82rem;color:var(--text-secondary);"></span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="submitBtn" style="width:100%;padding:0.8rem;">
+          Submit Application
+        </button>
+      </form>
+    </div>
+
+    <div class="users-table-wrapper">
+      <div class="table-header">
+        <h3>My Applications</h3>
+        <div class="toolbar-bar" style="margin-bottom:0;">
+          <div class="search-input-wrapper" style="min-width:200px;">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Search app number..." oninput="renderList()">
+          </div>
+          <div class="filter-pills" id="filterPills">
+            <button type="button" class="filter-pill active" data-filter="all" onclick="setFilter('all')">All</button>
+            <button type="button" class="filter-pill" data-filter="pending" onclick="setFilter('pending')">Pending</button>
+            <button type="button" class="filter-pill" data-filter="processing" onclick="setFilter('processing')">Processing</button>
+            <button type="button" class="filter-pill" data-filter="approved" onclick="setFilter('approved')">Approved</button>
+            <button type="button" class="filter-pill" data-filter="correction" onclick="setFilter('correction')">Correction</button>
+            <button type="button" class="filter-pill" data-filter="rejected" onclick="setFilter('rejected')">Rejected</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:1rem;" id="appsContainer">
+        <div class="empty-state">Loading applications...</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let allApps = [];
+    let activeFilter = 'all';
+    let walletBalance = 0;
+    let singleFee = 50;
+    let paymentMode = 'one_time';
+    let is5thApp = false;
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function parseUtc(s) {
+      if (!s) return null;
+      const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function fmtDate(s) {
+      const d = parseUtc(s);
+      return d ? d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+    }
+
+    function safeUrl(u) {
+      const s = String(u || '');
+      return /^(https?:\/\/|\/api\/)/i.test(s) ? esc(s) : '';
+    }
+
+    function updateWalletUI() {
+      document.getElementById('navWalletPill').textContent = '₹' + walletBalance.toFixed(2);
+      const hint = document.getElementById('feeHint');
+      if (walletBalance >= singleFee) {
+        hint.textContent = 'Fee: ₹' + singleFee.toFixed(2) + ' (auto-deducted from your ₹' + walletBalance.toFixed(2) + ' wallet balance).';
+      } else if (paymentMode === 'one_time') {
+        hint.textContent = 'Fee: ₹' + singleFee.toFixed(2) + ' per application. Add money to your wallet on Dashboard to submit instantly.';
+      } else if (is5thApp) {
+        hint.textContent = 'This is your 5th batch application. Add money or settle the batch from Dashboard.';
+      } else {
+        hint.textContent = 'Batch mode active — fee: ₹' + singleFee.toFixed(2) + ' per application.';
+      }
+    }
+
+    function previewPhoto(input) {
+      const file = input.files && input.files[0];
+      const box = document.getElementById('photoPreviewBox');
+      if (!file) { box.style.display = 'none'; return; }
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('photoPreviewImg').src = e.target.result;
+        document.getElementById('photoPreviewName').textContent = file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB)';
+        box.style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function compressImage(file, maxDim = 1200, quality = 0.85) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onerror = () => resolve(file);
+        reader.onload = e => {
+          const img = new Image();
+          img.onerror = () => resolve(file);
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            canvas.toBlob(blob => resolve(blob || file), 'image/jpeg', quality);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function setFilter(f) {
+      activeFilter = f;
+      document.querySelectorAll('#filterPills .filter-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === f);
+      });
+      renderList();
+    }
+
+    function renderList() {
+      document.getElementById('statTotal').textContent = allApps.length;
+      document.getElementById('statPending').textContent = allApps.filter(a => a.status === 'pending').length;
+      document.getElementById('statProcessing').textContent = allApps.filter(a => a.status === 'processing').length;
+      document.getElementById('statApproved').textContent = allApps.filter(a => a.status === 'approved').length;
+      document.getElementById('statCorrection').textContent = allApps.filter(a => a.status === 'correction').length;
+
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = allApps.filter(a => {
+        if (activeFilter !== 'all' && a.status !== activeFilter) return false;
+        if (q && !String(a.application_number || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const container = document.getElementById('appsContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="empty-state">No applications found.</div>';
+        return;
+      }
+
+      container.innerHTML = '<div class="app-list">' + filtered.map(a => {
+        const st = String(a.status || 'pending').toLowerCase();
+        const badgeCls = st === 'approved' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : (st === 'correction' ? 'badge-correction' : (st === 'processing' ? 'badge-processing' : 'badge-pending')));
+        const photo = safeUrl(a.photo_url);
+        const result = safeUrl(a.result_photo_url);
+        const payBadge = a.payment_status === 'paid'
+          ? '<span class="badge badge-approved">Paid</span>'
+          : '<span class="badge badge-pending">' + esc(a.payment_status || 'unpaid') + '</span>';
+
+        return '<div class="app-card">' +
+          (photo ? '<a href="' + photo + '" target="_blank" rel="noopener"><img src="' + photo + '" loading="lazy" decoding="async" alt="Photo" class="app-thumb"></a>' : '') +
+          '<div class="app-info">' +
+            '<div class="app-num">' + esc(a.application_number) + '</div>' +
+            '<div class="app-meta">DOB: ' + esc(a.date_of_birth || '—') + ' • Submitted: ' + fmtDate(a.submitted_at) + '</div>' +
+            (a.admin_remarks ? '<div class="app-meta" style="color:var(--text-main);"><strong>Remarks:</strong> ' + esc(a.admin_remarks) + '</div>' : '') +
+          '</div>' +
+          '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
+            payBadge +
+            '<span class="badge ' + badgeCls + '">' + esc(st) + '</span>' +
+            (result ? '<a href="' + result + '" target="_blank" rel="noopener" class="view-btn">Result ↗</a>' : '') +
+            (st === 'correction' ? '<a href="/dashboard" class="btn btn-warning btn-sm">Fix on Dashboard</a>' : '') +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    async function loadApplications() {
+      const res = await fetch('/api/user/applications');
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      const data = await res.json();
+      allApps = Array.isArray(data.applications) ? data.applications : [];
+      renderList();
+    }
+
+    async function loadBatchStatus() {
+      try {
+        const res = await fetch('/api/user/batch-status');
+        if (!res.ok) return;
+        const b = await res.json();
+        if (b.feePerApp !== undefined) singleFee = Number(b.feePerApp);
+        if (b.paymentMode) paymentMode = b.paymentMode;
+        const unpaidCount = Number(b.unpaidCount || 0);
+        is5thApp = (paymentMode === 'batch') && ((unpaidCount % 5) === 4);
+        updateWalletUI();
+      } catch (e) {}
+    }
+
+    async function refreshAll() {
+      const btn = document.getElementById('refreshBtn');
+      if (btn) btn.disabled = true;
+      try { await Promise.all([loadApplications(), loadBatchStatus()]); }
+      finally { if (btn) btn.disabled = false; }
+    }
+
+    document.getElementById('submitForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errEl = document.getElementById('submitError');
+      const okEl = document.getElementById('submitSuccess');
+      errEl.classList.remove('show');
+      okEl.classList.remove('show');
+
+      const fd = new FormData(e.target);
+      const photoFile = fd.get('photo');
+      if (photoFile && photoFile.size > 12 * 1024 * 1024) {
+        errEl.textContent = 'Photo exceeds 10 MB limit.';
+        errEl.classList.add('show');
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+      try {
+        if (photoFile && photoFile.size > 0) {
+          const opt = await compressImage(photoFile, 1200, 0.85);
+          fd.set('photo', opt, photoFile.name || 'photo.jpg');
+        }
+        const res = await fetch('/api/user/applications', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          okEl.textContent = data.message || 'Application submitted successfully!';
+          okEl.classList.add('show');
+          e.target.reset();
+          document.getElementById('photoPreviewBox').style.display = 'none';
+          if (data.walletBalance !== undefined) walletBalance = Number(data.walletBalance);
+          await refreshAll();
+        } else {
+          errEl.innerHTML = esc(data.error || 'Submission failed.') + (data.requiresPayment ? ' <a href="/dashboard" style="color:#b91c1c;text-decoration:underline;font-weight:700;">Pay via UPI / Add Money on Dashboard →</a>' : '');
+          errEl.classList.add('show');
+        }
+      } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Application';
+      }
+    });
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    }
+
+    fetch('/api/auth/me').then(r => r.json()).then(data => {
+      if (!data.loggedIn || data.userType !== 'user') {
+        window.location.href = '/login';
+        return;
+      }
+      if (data.user) {
+        if (data.user.wallet_balance !== undefined) walletBalance = Number(data.user.wallet_balance);
+        if (data.user.application_fee !== undefined) singleFee = Number(data.user.application_fee);
+        updateWalletUI();
+      }
+      refreshAll();
+    }).catch(() => { window.location.href = '/login'; });
+  </script>
+</body>
+</html>
