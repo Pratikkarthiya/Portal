@@ -93,9 +93,7 @@ export async function onRequestPost({ request, env }) {
         try {
           const parsed = new URL(targetUrl);
           if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-            const hostname = parsed.hostname.toLowerCase();
-            const disallowed = ['primeapi.site', '1.allprinthub.in'];
-            urlAllowed = !disallowed.some(d => hostname === d || hostname.endsWith('.' + d));
+            urlAllowed = true;
           }
         } catch (e) {}
         if (urlAllowed) {
