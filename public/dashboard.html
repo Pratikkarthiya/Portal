@@ -236,14 +236,22 @@
   </nav>
 
   <div class="dashboard">
-    <!-- Clean 3-Tab Switcher -->
-    <div class="ios-segmented-tabs" id="userTabs" style="margin-bottom:1.25rem;">
+    <!-- Clean Tab Switcher -->
+    <div class="ios-segmented-tabs" id="userTabs" style="margin-bottom:0.75rem;">
       <button class="ios-tab-btn active" data-tab="home" onclick="switchSection('home')">🏠 Home &amp; Apply</button>
       <button class="ios-tab-btn" data-tab="apps" onclick="switchSection('apps')">📑 My Applications <span id="tabAppBadge" style="font-size:0.75rem;opacity:0.8;"></span></button>
       <button class="ios-tab-btn" data-tab="llpdf" onclick="switchSection('llpdf')">📄 LL PDF <span id="tabLlPdfBadge" style="font-size:0.75rem;opacity:0.8;"></span></button>
       <button class="ios-tab-btn" data-tab="voterlink" onclick="switchSection('voterlink')">📱 Voter Mobile Link</button>
       <button class="ios-tab-btn" data-tab="wallet" onclick="switchSection('wallet')">💳 Wallet &amp; Payments</button>
           <button class="ios-tab-btn" data-tab="support" onclick="switchSection('support')">💬 Help &amp; Support</button>
+    </div>
+
+    <!-- Fast Separate Pages Quick Links -->
+    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.15rem;font-size:0.8rem;color:var(--text-secondary);">
+      <span style="font-weight:700;">Fast separate pages:</span>
+      <a href="/applications" class="view-btn" style="text-decoration:none;">📑 Applications ↗</a>
+      <a href="/ll-pdf" class="view-btn" style="text-decoration:none;">📄 LL PDF ↗</a>
+      <a href="/voter-link" class="view-btn" style="text-decoration:none;">📱 Voter Mobile Link ↗</a>
     </div>
 
     <!-- ========================================================
