@@ -15,7 +15,7 @@
       <span>Admin Console</span>
     </a>
     <div class="nav-links" style="position:relative;display:flex;align-items:center;gap:0.5rem;">
-      <button class="btn btn-sm" id="adminLiveSyncPill" onclick="runAdminAutoSync(true)" style="background:rgba(52,199,89,0.12);color:#15803d;border:1px solid rgba(52,199,89,0.28);font-weight:700;font-size:0.78rem;white-space:nowrap;" title="Auto-syncing every 8s (click to sync now)">🟢 Live</button>
+      <button class="btn btn-sm" id="adminLiveSyncPill" onclick="runAdminAutoSync(true)" style="background:rgba(52,199,89,0.12);color:#15803d;border:1px solid rgba(52,199,89,0.28);font-weight:700;font-size:0.78rem;white-space:nowrap;" title="Auto-syncing every 60s (click to sync now)">🟢 Live</button>
       <div style="position:relative;">
         <button class="btn btn-sm" id="adminMenuBtn" onclick="toggleAdminMenu(event)" style="background:rgba(255,255,255,0.65);color:var(--text-main);border:1px solid var(--glass-border);font-weight:800;font-size:1.1rem;line-height:1;padding:0.45rem 0.85rem;border-radius:999px;cursor:pointer;" title="Open Admin Controls" aria-label="Open Admin Menu" aria-expanded="false">⋮</button>
         <div id="adminMenuPanel" style="display:none;position:absolute;right:0;top:calc(100% + 10px);min-width:260px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 12px 28px rgba(15,23,42,0.16);padding:0.65rem;z-index:1200;flex-direction:column;gap:0.45rem;">
@@ -248,13 +248,13 @@
 <!-- Bulk Delete Bar (Day Wise / Month Wise) -->
 <div id="bulkDeleteBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;padding:0.65rem 0.9rem;margin-bottom:0.85rem;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);border-radius:10px;">
 <span style="font-weight:700;font-size:0.82rem;color:#ef4444;white-space:nowrap;">Bulk Delete (Paid Only):</span><span style="font-size:0.75rem;color:#fca5a5;">(Only PAID applications will be deleted; unpaid applications are protected and skipped)</span>
-<select id="bulkDelMode" onchange="toggleBulkDeleteMode()" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+<select id="bulkDelMode" onchange="toggleBulkDeleteMode()" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
 <option value="day">Day Wise</option>
 <option value="month">Month Wise</option>
 </select>
-<input type="date" id="bulkDelDate" style="padding:0.32rem 0.5rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
-<input type="month" id="bulkDelMonth" style="display:none;padding:0.32rem 0.5rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
-<select id="bulkDelStatus" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+<input type="date" id="bulkDelDate" style="padding:0.32rem 0.5rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
+<input type="month" id="bulkDelMonth" style="display:none;padding:0.32rem 0.5rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
+<select id="bulkDelStatus" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
 <option value="all">All Statuses</option>
 <option value="pending">Pending</option>
 <option value="approved">Approved</option>
@@ -395,25 +395,25 @@
       </div>
           <!-- LL PDF Custom API / Webhook Settings Card -->
       <div id="llPdfApiSettingsCard" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem;padding:0.75rem 0.95rem;margin-bottom:0.85rem;background:rgba(0,113,227,0.06);border:1px solid rgba(0,113,227,0.22);border-radius:10px;">
-        <span style="font-weight:700;font-size:0.82rem;color:var(--text-primary,#f1f5f9);white-space:nowrap;">LL PDF Custom API / Webhook</span>
-        <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.8rem;cursor:pointer;white-space:nowrap;">
+        <span style="font-weight:700;font-size:0.82rem;color:#0f172a;white-space:nowrap;">LL PDF Custom API / Webhook</span>
+        <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.8rem;cursor:pointer;white-space:nowrap;color:#0f172a;">
           <input type="checkbox" id="llPdfApiEnabled"> Enable
         </label>
-        <input type="url" id="llPdfApiUrlInput" placeholder="https://your-api.example.com/webhook" style="flex:1;min-width:220px;padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(0,113,227,0.28);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
-        <input type="password" id="llPdfApiKeyInput" placeholder="Optional API Key (leave blank to keep)" style="min-width:200px;padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(0,113,227,0.28);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+        <input type="url" id="llPdfApiUrlInput" placeholder="https://your-api.example.com/webhook" style="flex:1;min-width:220px;padding:0.38rem 0.6rem;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.8rem;">
+        <input type="password" id="llPdfApiKeyInput" placeholder="Optional API Key (leave blank to keep)" style="min-width:200px;padding:0.38rem 0.6rem;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.8rem;">
         <button type="button" onclick="saveLlPdfApiSettings()" class="btn btn-primary btn-sm" style="padding:0.38rem 0.85rem;border-radius:6px;font-weight:600;font-size:0.8rem;cursor:pointer;">Save Settings</button>
         <span id="llPdfApiStatus" style="font-size:0.78rem;color:var(--text-secondary);"></span>
       </div>
   <!-- Bulk Delete Bar for LL PDF (Day Wise / Month Wise) -->
       <div id="llpdfBulkDeleteBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;padding:0.65rem 0.9rem;margin-bottom:0.85rem;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);border-radius:10px;">
         <span style="font-weight:700;font-size:0.82rem;color:#ef4444;white-space:nowrap;">Bulk Delete:</span>
-        <select id="llpdfBulkDelMode" onchange="toggleLlPdfBulkDeleteMode()" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+        <select id="llpdfBulkDelMode" onchange="toggleLlPdfBulkDeleteMode()" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
           <option value="day">Day Wise</option>
           <option value="month">Month Wise</option>
         </select>
-        <input type="date" id="llpdfBulkDelDate" style="padding:0.32rem 0.5rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
-        <input type="month" id="llpdfBulkDelMonth" style="display:none;padding:0.32rem 0.5rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
-        <select id="llpdfBulkDelStatus" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid rgba(239,68,68,0.35);background:var(--bg-card,#1e293b);color:var(--text-primary,#f1f5f9);font-size:0.8rem;">
+        <input type="date" id="llpdfBulkDelDate" style="padding:0.32rem 0.5rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
+        <input type="month" id="llpdfBulkDelMonth" style="display:none;padding:0.32rem 0.5rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
+        <select id="llpdfBulkDelStatus" style="padding:0.35rem 0.55rem;border-radius:6px;border:1px solid #fca5a5;background:#ffffff;color:#0f172a;font-size:0.8rem;">
           <option value="all">All Statuses</option>
           <option value="completed">Completed</option>
           <option value="rejected">Rejected</option>
@@ -445,7 +445,7 @@
       </div>
 
       <!-- Telegram Bot Plan Upgrades -->
-      <div id="tgPlansCard" style="margin-top:1.25rem;padding:1rem;background:var(--bg-card,#1e293b);border:1px solid rgba(59,130,246,0.28);border-radius:12px;">
+      <div id="tgPlansCard" style="margin-top:1.25rem;padding:1rem;background:#ffffff;border:1px solid #bfdbfe;border-radius:12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
           <div>
             <h4 style="margin:0;font-size:0.95rem;">🤖 Telegram Bot Plan Upgrades</h4>
@@ -2283,7 +2283,7 @@
           <td style="text-align:center;">
             ${app.photo_url ? `
               <a href="${app.photo_url}" target="_blank" title="Click to enlarge applicant photo">
-                <img src="${app.photo_url}" alt="Candidate Photo" style="width:46px;height:46px;object-fit:cover;border-radius:8px;border:1.5px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.12);display:inline-block;">
+                <img src="${app.photo_url}" loading="lazy" decoding="async" alt="Candidate Photo" style="width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;display:inline-block;">
               </a>
             ` : '<span style="font-size:0.75rem;color:#94a3b8;">No photo</span>'}
           </td>
@@ -2370,7 +2370,7 @@
               <div class="mac-photo-wrap">
                 ${app.photo_url ? `
                   <a href="${app.photo_url}" target="_blank" title="Enlarge photo">
-                    <img src="${app.photo_url}" class="mac-photo" alt="Candidate Photo">
+                    <img src="${app.photo_url}" loading="lazy" decoding="async" class="mac-photo" alt="Candidate Photo">
                   </a>
                 ` : '<div class="mac-no-photo">No Photo</div>'}
               </div>
@@ -2932,7 +2932,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
             ${app.photo_url ? `
               <div>
                 <a href="${app.photo_url}" target="_blank" title="Click to enlarge photo">
-                  <img src="${app.photo_url}" alt="Applicant Photo" class="review-card-photo">
+                  <img src="${app.photo_url}" loading="lazy" decoding="async" alt="Applicant Photo" class="review-card-photo">
                 </a>
                 <div style="font-size:0.72rem;color:var(--text-secondary);text-align:center;margin-top:4px;">Applicant Photo</div>
               </div>
@@ -2980,7 +2980,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
           ${app.payment_screenshot_url ? `
             <div style="margin-top:0.75rem;padding:0.75rem;background:rgba(255,255,255,0.5);border-radius:10px;border:1px solid var(--glass-border-subtle);display:flex;align-items:center;gap:1rem;">
               <a href="${app.payment_screenshot_url}" target="_blank" title="Enlarge payment receipt">
-                <img src="${app.payment_screenshot_url}" alt="Payment Receipt" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1.5px solid white;box-shadow:0 4px 10px rgba(0,0,0,0.08);">
+                <img src="${app.payment_screenshot_url}" loading="lazy" decoding="async" alt="Payment Receipt" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">
               </a>
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:var(--text-main);">📸 Payment Receipt Attached</div>
@@ -2993,7 +2993,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
           ${app.result_photo_url ? `
             <div style="margin-top:0.75rem;padding:0.75rem;background:rgba(52,199,89,0.12);border-radius:10px;border:1px solid rgba(52,199,89,0.3);display:flex;align-items:center;gap:1rem;">
               <a href="${app.result_photo_url}" target="_blank" title="Enlarge result photo">
-                <img src="${app.result_photo_url}" alt="Result Photo" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1.5px solid white;box-shadow:0 4px 10px rgba(0,0,0,0.08);">
+                <img src="${app.result_photo_url}" loading="lazy" decoding="async" alt="Result Photo" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">
               </a>
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#15803d;">📄 Current Result Photo Attached</div>
@@ -3240,7 +3240,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
             ${app.photo_url ? `
               <div>
                 <a href="${app.photo_url}" target="_blank" title="Click to enlarge photo">
-                  <img src="${app.photo_url}" alt="Applicant Photo" class="review-card-photo">
+                  <img src="${app.photo_url}" loading="lazy" decoding="async" alt="Applicant Photo" class="review-card-photo">
                 </a>
                 <div style="font-size:0.72rem;color:var(--text-secondary);text-align:center;margin-top:4px;">Applicant Photo</div>
               </div>
@@ -3289,7 +3289,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
           ${app.payment_screenshot_url ? `
             <div style="margin-top:0.75rem;padding:0.75rem;background:rgba(255,255,255,0.5);border-radius:10px;border:1px solid var(--glass-border-subtle);display:flex;align-items:center;gap:1rem;">
               <a href="${app.payment_screenshot_url}" target="_blank" title="Enlarge payment receipt">
-                <img src="${app.payment_screenshot_url}" alt="Payment Receipt" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1.5px solid white;box-shadow:0 4px 10px rgba(0,0,0,0.08);">
+                <img src="${app.payment_screenshot_url}" loading="lazy" decoding="async" alt="Payment Receipt" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">
               </a>
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:var(--text-main);">📸 Payment Receipt Attached</div>
@@ -3302,7 +3302,7 @@ ${app.webhook_status === 'sent' ? '<div class="mac-row"><span title="' + (app.we
           ${app.result_photo_url ? `
             <div style="margin-top:0.75rem;padding:0.75rem;background:rgba(52,199,89,0.12);border-radius:10px;border:1px solid rgba(52,199,89,0.3);display:flex;align-items:center;gap:1rem;">
               <a href="${app.result_photo_url}" target="_blank" title="Enlarge result photo">
-                <img src="${app.result_photo_url}" alt="Result Photo" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1.5px solid white;box-shadow:0 4px 10px rgba(0,0,0,0.08);">
+                <img src="${app.result_photo_url}" loading="lazy" decoding="async" alt="Result Photo" style="width:75px;height:75px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;">
               </a>
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#15803d;">📄 Current Result Photo Attached</div>
