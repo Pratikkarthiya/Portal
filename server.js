@@ -67,8 +67,11 @@ app.get('/register', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 app.get('/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
 app.get('/applications', (req, res) => res.sendFile(path.join(__dirname, 'public', 'applications.html')));
 app.get('/ll-pdf', (req, res) => res.sendFile(path.join(__dirname, 'public', 'll-pdf.html')));
+app.get('/rc-pdf', (req, res) => res.sendFile(path.join(__dirname, 'public', 'rc-pdf.html')));
+app.get('/dl-pdf', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dl-pdf.html')));
 app.get('/voter-link', (req, res) => res.sendFile(path.join(__dirname, 'public', 'voter-link.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.get('/admin-docs', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-docs.html')));
 app.get('/operator', (req, res) => res.sendFile(path.join(__dirname, 'public', 'operator.html')));
 app.get('/admin/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
 
