@@ -1,12 +1,13 @@
-import { getSession, jsonResponse, getPortalShutdownState, getPortalNoticeState, getRegistrationState, ensureOperatorsTable, getUpiConfig } from '../../utils.js';
+import { getSession, jsonResponse, getPortalShutdownState, getPortalNoticeState, getRegistrationState, ensureOperatorsTable, getUpiConfig, getPhotoRequirementState } from '../../utils.js';
 
 export async function onRequestGet({ request, env }) {
-  const [session, shutdown, notice, regState, upiConfig] = await Promise.all([
+  const [session, shutdown, notice, regState, upiConfig, photoState] = await Promise.all([
     getSession(request, env),
     getPortalShutdownState(env),
     getPortalNoticeState(env),
     getRegistrationState(env),
-    getUpiConfig(env)
+    getUpiConfig(env),
+    getPhotoRequirementState(env)
   ]);
 
   if (!session) {
@@ -16,6 +17,7 @@ export async function onRequestGet({ request, env }) {
       shutdownMessage: shutdown.message,
       registrationStopped: regState.isStopped,
       registrationMessage: regState.message,
+      photoOptional: photoState.photoOptional,
       portalNotice: notice
     });
   }
@@ -29,6 +31,7 @@ export async function onRequestGet({ request, env }) {
       shutdownMessage: shutdown.message,
       registrationStopped: regState.isStopped,
       registrationMessage: regState.message,
+      photoOptional: photoState.photoOptional,
       portalNotice: notice
     });
   }
@@ -48,6 +51,7 @@ export async function onRequestGet({ request, env }) {
       shutdownMessage: shutdown.message,
       registrationStopped: regState.isStopped,
       registrationMessage: regState.message,
+      photoOptional: photoState.photoOptional,
       portalNotice: notice
     });
   }
@@ -62,6 +66,7 @@ export async function onRequestGet({ request, env }) {
     shutdownMessage: shutdown.message,
     registrationStopped: regState.isStopped,
     registrationMessage: regState.message,
+    photoOptional: photoState.photoOptional,
     portalNotice: notice
   });
 }
