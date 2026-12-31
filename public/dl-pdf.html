@@ -67,8 +67,8 @@
           <input type="text" id="dlNumberInput" required placeholder="e.g. GJ0120200012345" autocomplete="off" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
         </div>
         <div class="form-group" style="margin-bottom:0;">
-          <label for="dlDobInput">Date of Birth *</label>
-          <input type="date" id="dlDobInput" required>
+          <label for="dlDobInput">Date of Birth (Optional)</label>
+          <input type="date" id="dlDobInput">
         </div>
         <button type="submit" class="btn btn-primary" id="dlSubmitBtn" style="padding:0.68rem 1.35rem;">
           Request DL PDF (₹20.00)
@@ -203,8 +203,8 @@
 
       const dlNumber = numEl.value.trim().toUpperCase().replace(/\s+/g, '');
       const dateOfBirth = dobEl.value.trim();
-      if (dlNumber.length < 6 || !dateOfBirth) {
-        errEl.textContent = 'Please enter a valid DL number and Date of Birth.';
+      if (dlNumber.length < 6) {
+        errEl.textContent = 'Please enter a valid DL number (at least 6 characters).';
         errEl.classList.add('show');
         return;
       }

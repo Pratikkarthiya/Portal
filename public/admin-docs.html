@@ -29,13 +29,13 @@
       <div class="submit-card">
         <h3>RC PDF API Settings</h3>
         <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
-          GET template placeholders: <code>{your_key}</code>, <code>{rcNum}</code> (or <code>{rc_no}</code>, <code>{vehNum}</code>). URLs without placeholders receive a JSON POST webhook.
+          GET template placeholders: <code>{your_key}</code>, <code>{rc}</code> (or <code>{rcNum}</code>, <code>{rc_no}</code>, <code>{vehNum}</code>). Supports <code>pdf_links.v1</code> &amp; <code>pdf_links.v2</code>.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
           <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;">
             <input type="checkbox" id="rcEnabled"> Enable
           </label>
-          <input type="url" id="rcUrl" placeholder="https://api.example.com/rc?key={your_key}&rc={rcNum}" style="flex:1;min-width:250px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="url" id="rcUrl" placeholder="https://api.example.com/api.php?service=vehicle-rc-server-3&key={your_key}&rc={rc}" style="flex:1;min-width:250px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
           <input type="password" id="rcKey" placeholder="API Key (leave blank to keep)" style="min-width:200px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
           <input type="number" id="rcFee" min="0" step="0.01" placeholder="Fee (₹)" style="width:110px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
           <button type="button" class="btn btn-primary btn-sm" onclick="saveSettings('rc')">Save Settings</button>
@@ -78,13 +78,13 @@
       <div class="submit-card">
         <h3>DL PDF API Settings</h3>
         <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
-          GET template placeholders: <code>{your_key}</code>, <code>{dlNum}</code> (or <code>{dl_no}</code>), <code>{dob}</code> (<code>YYYY-MM-DD</code>), <code>{dob_dmy}</code> (<code>DD-MM-YYYY</code>). Supports <code>pdf_links.v1</code> &amp; <code>pdf_links.v2</code>.
+          GET template placeholders: <code>{your_key}</code>, <code>{dl}</code> (or <code>{dlNum}</code>, <code>{dl_no}</code>), optional <code>{dob}</code> / <code>{dob_dmy}</code>. Supports <code>pdf_links.v1</code> &amp; <code>pdf_links.v2</code>.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
           <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;">
             <input type="checkbox" id="dlEnabled"> Enable
           </label>
-          <input type="url" id="dlUrl" placeholder="https://api.example.com/dl?key={your_key}&dl={dlNum}&dob={dob}" style="flex:1;min-width:250px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="url" id="dlUrl" placeholder="https://api.example.com/api.php?service=dl-pdf-no-dob&key={your_key}&dl={dl}" style="flex:1;min-width:250px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
           <input type="password" id="dlKey" placeholder="API Key (leave blank to keep)" style="min-width:200px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
           <input type="number" id="dlFee" min="0" step="0.01" placeholder="Fee (₹)" style="width:110px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
           <button type="button" class="btn btn-primary btn-sm" onclick="saveSettings('dl')">Save Settings</button>
