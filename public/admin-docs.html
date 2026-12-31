@@ -78,7 +78,7 @@
       <div class="submit-card">
         <h3>DL PDF API Settings</h3>
         <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
-          GET template placeholders: <code>{your_key}</code>, <code>{dlNum}</code> (or <code>{dl_no}</code>), <code>{dob}</code>. URLs without placeholders receive a JSON POST webhook.
+          GET template placeholders: <code>{your_key}</code>, <code>{dlNum}</code> (or <code>{dl_no}</code>), <code>{dob}</code> (<code>YYYY-MM-DD</code>), <code>{dob_dmy}</code> (<code>DD-MM-YYYY</code>). Supports <code>pdf_links.v1</code> &amp; <code>pdf_links.v2</code>.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
           <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;">
@@ -224,6 +224,7 @@
         const st = String(r.status || 'pending').toLowerCase();
         const badgeCls = st === 'completed' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
         const safeUrl = r.pdf_url && (/^(https?:\/\/|\/api\/files\/|data:application\/pdf;base64,)/i.test(String(r.pdf_url))) ? esc(r.pdf_url) : '';
+        const safeUrlV2 = r.pdf_url_v2 && (/^(https?:\/\/|\/api\/files\/|data:application\/pdf;base64,)/i.test(String(r.pdf_url_v2))) ? esc(r.pdf_url_v2) : '';
         const numHtml = type === 'dl'
           ? '<strong class="cell-app-num">' + esc(r.doc_number) + '</strong><div style="font-size:0.75rem;color:var(--text-secondary);">DOB: ' + esc(r.date_of_birth || '—') + '</div>'
           : '<strong class="cell-app-num">' + esc(r.doc_number) + '</strong>';
@@ -237,7 +238,8 @@
           '<td style="font-size:0.79rem;color:var(--text-secondary);max-width:180px;">' + (r.admin_remarks ? esc(r.admin_remarks) : '—') + '</td>' +
           '<td style="font-size:0.78rem;color:var(--text-secondary);">' + fmtDate(r.created_at) + '</td>' +
           '<td><div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">' +
-            (safeUrl ? '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="view-btn">PDF ↗</a>' : '') +
+            (safeUrl ? '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="view-btn">' + (safeUrlV2 ? 'PDF v1 ↗' : 'PDF ↗') + '</a>' : '') +
+            (safeUrlV2 ? '<a href="' + safeUrlV2 + '" target="_blank" rel="noopener" class="view-btn">PDF v2 ↗</a>' : '') +
             '<label class="btn btn-success btn-sm" style="cursor:pointer;">Upload PDF<input type="file" accept="application/pdf" style="display:none;" onchange="uploadPdf(\'' + type + '\',' + r.id + ',this)"></label>' +
             (st === 'pending' ? '<button type="button" class="btn btn-danger btn-sm" onclick="rejectReq(\'' + type + '\',' + r.id + ')">Reject</button>' : '') +
             '<button type="button" class="btn btn-outline btn-sm" onclick="deleteReq(\'' + type + '\',' + r.id + ')">Del</button>' +
