@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RC &amp; DL PDF Admin — KP Cyber</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a class="logo" href="/admin">
+      <div class="logo-icon" style="background:var(--accent-purple-gradient);">🛡️</div>
+      <span>RC &amp; DL PDF Admin</span>
+    </a>
+    <div class="nav-links">
+      <a href="/admin">← Back to Admin Console</a>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="admin-layout">
+    <div class="ios-segmented-tabs" id="docTabs">
+      <button class="ios-tab-btn active" data-doc="rc" onclick="switchDocTab('rc')">🚗 RC PDF Management</button>
+      <button class="ios-tab-btn" data-doc="dl" onclick="switchDocTab('dl')">🪪 DL PDF Management</button>
+    </div>
+
+    <!-- RC PDF Panel -->
+    <section class="dashboard-section active" id="panel-rc">
+      <div class="submit-card">
+        <h3>RC PDF API Settings</h3>
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
+          GET template placeholders: <code>{your_key}</code>, <code>{rcNum}</code> (or <code>{rc_no}</code>, <code>{vehNum}</code>). URLs without placeholders receive a JSON POST webhook.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;">
+            <input type="checkbox" id="rcEnabled"> Enable
+          </label>
+          <input type="url" id="rcUrl" placeholder="https://api.example.com/rc?key={your_key}&rc={rcNum}" style="flex:1;min-width:250px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="password" id="rcKey" placeholder="API Key (leave blank to keep)" style="min-width:200px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="number" id="rcFee" min="0" step="0.01" placeholder="Fee (₹)" style="width:110px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveSettings('rc')">Save Settings</button>
+          <span id="rcSettingsMsg" style="font-size:0.8rem;font-weight:600;"></span>
+        </div>
+      </div>
+
+      <div class="users-table-wrapper">
+        <div class="table-header">
+          <h3>RC PDF Requests</h3>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <input type="text" id="rcSearch" placeholder="Search RC / user..." oninput="renderRequests('rc')" style="padding:0.42rem 0.75rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.83rem;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadRequests('rc')">Refresh</button>
+          </div>
+        </div>
+        <div class="table-scroll-container">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>User</th>
+                <th>RC Number</th>
+                <th>Fee</th>
+                <th>Status</th>
+                <th>Remarks</th>
+                <th>Date</th>
+                <th>PDF / Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rcBody">
+              <tr><td colspan="8" class="empty-state">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- DL PDF Panel -->
+    <section class="dashboard-section" id="panel-dl">
+      <div class="submit-card">
+        <h3>DL PDF API Settings</h3>
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
+          GET template placeholders: <code>{your_key}</code>, <code>{dlNum}</code> (or <code>{dl_no}</code>), <code>{dob}</code>. URLs without placeholders receive a JSON POST webhook.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;">
+            <input type="checkbox" id="dlEnabled"> Enable
+          </label>
+          <input type="url" id="dlUrl" placeholder="https://api.example.com/dl?key={your_key}&dl={dlNum}&dob={dob}" style="flex:1;min-width:250px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="password" id="dlKey" placeholder="API Key (leave blank to keep)" style="min-width:200px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="number" id="dlFee" min="0" step="0.01" placeholder="Fee (₹)" style="width:110px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveSettings('dl')">Save Settings</button>
+          <span id="dlSettingsMsg" style="font-size:0.8rem;font-weight:600;"></span>
+        </div>
+      </div>
+
+      <div class="users-table-wrapper">
+        <div class="table-header">
+          <h3>DL PDF Requests</h3>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <input type="text" id="dlSearch" placeholder="Search DL / user..." oninput="renderRequests('dl')" style="padding:0.42rem 0.75rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.83rem;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadRequests('dl')">Refresh</button>
+          </div>
+        </div>
+        <div class="table-scroll-container">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>User</th>
+                <th>DL Number &amp; DOB</th>
+                <th>Fee</th>
+                <th>Status</th>
+                <th>Remarks</th>
+                <th>Date</th>
+                <th>PDF / Actions</th>
+              </tr>
+            </thead>
+            <tbody id="dlBody">
+              <tr><td colspan="8" class="empty-state">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const cache = { rc: [], dl: [] };
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function fmtDate(s) {
+      if (!s) return '—';
+      const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+      return isNaN(d.getTime()) ? '—' : d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+    }
+
+    function switchDocTab(type) {
+      document.querySelectorAll('#docTabs .ios-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.doc === type));
+      document.getElementById('panel-rc').classList.toggle('active', type === 'rc');
+      document.getElementById('panel-dl').classList.toggle('active', type === 'dl');
+      loadSettings(type);
+      loadRequests(type);
+    }
+
+    async function loadSettings(type) {
+      const msg = document.getElementById(type + 'SettingsMsg');
+      try {
+        const res = await fetch('/api/admin/settings/' + type + '-pdf-api');
+        if (res.status === 401) { window.location.href = '/admin/login'; return; }
+        const data = await res.json();
+        if (!res.ok || !data.success) return;
+        document.getElementById(type + 'Enabled').checked = !!data.enabled;
+        document.getElementById(type + 'Url').value = data.url || '';
+        document.getElementById(type + 'Fee').value = data.defaultFee ?? 20;
+        const keyEl = document.getElementById(type + 'Key');
+        keyEl.value = '';
+        keyEl.placeholder = data.hasKey ? 'Key saved (enter new to replace)' : 'API Key (optional)';
+        msg.textContent = data.enabled ? 'Enabled' : 'Disabled';
+        msg.style.color = data.enabled ? '#15803d' : '#64748b';
+      } catch (e) {}
+    }
+
+    async function saveSettings(type) {
+      const msg = document.getElementById(type + 'SettingsMsg');
+      msg.textContent = 'Saving...';
+      msg.style.color = '#64748b';
+      try {
+        const res = await fetch('/api/admin/settings/' + type + '-pdf-api', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: document.getElementById(type + 'Enabled').checked,
+            url: document.getElementById(type + 'Url').value.trim(),
+            apiKey: document.getElementById(type + 'Key').value.trim(),
+            defaultFee: document.getElementById(type + 'Fee').value
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          msg.textContent = data.error || 'Failed to save';
+          msg.style.color = '#dc2626';
+          return;
+        }
+        msg.textContent = 'Saved!';
+        msg.style.color = '#15803d';
+        loadSettings(type);
+      } catch (e) {
+        msg.textContent = 'Network error';
+        msg.style.color = '#dc2626';
+      }
+    }
+
+    async function loadRequests(type) {
+      const body = document.getElementById(type + 'Body');
+      try {
+        const res = await fetch('/api/admin/' + type + '-pdf');
+        if (res.status === 401) { window.location.href = '/admin/login'; return; }
+        const data = await res.json();
+        cache[type] = Array.isArray(data.requests) ? data.requests : [];
+        renderRequests(type);
+      } catch (e) {
+        body.innerHTML = '<tr><td colspan="8" class="empty-state">Failed to load requests.</td></tr>';
+      }
+    }
+
+    function renderRequests(type) {
+      const q = (document.getElementById(type + 'Search').value || '').trim().toLowerCase();
+      const rows = q
+        ? cache[type].filter(r =>
+            String(r.doc_number || '').toLowerCase().includes(q) ||
+            String(r.user_name || '').toLowerCase().includes(q) ||
+            String(r.user_email || '').toLowerCase().includes(q))
+        : cache[type];
+
+      const body = document.getElementById(type + 'Body');
+      if (rows.length === 0) {
+        body.innerHTML = '<tr><td colspan="8" class="empty-state">No requests found.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = rows.map(r => {
+        const st = String(r.status || 'pending').toLowerCase();
+        const badgeCls = st === 'completed' ? 'badge-approved' : (st === 'rejected' ? 'badge-rejected' : 'badge-pending');
+        const safeUrl = r.pdf_url && (/^(https?:\/\/|\/api\/files\/|data:application\/pdf;base64,)/i.test(String(r.pdf_url))) ? esc(r.pdf_url) : '';
+        const numHtml = type === 'dl'
+          ? '<strong class="cell-app-num">' + esc(r.doc_number) + '</strong><div style="font-size:0.75rem;color:var(--text-secondary);">DOB: ' + esc(r.date_of_birth || '—') + '</div>'
+          : '<strong class="cell-app-num">' + esc(r.doc_number) + '</strong>';
+
+        return '<tr>' +
+          '<td>#' + r.id + '</td>' +
+          '<td><strong>' + esc(r.user_name || 'User #' + r.user_id) + '</strong><div style="font-size:0.74rem;color:var(--text-tertiary);">' + esc(r.user_email || '') + '</div></td>' +
+          '<td>' + numHtml + '</td>' +
+          '<td><strong>₹' + Number(r.fee_amount || 0).toFixed(2) + '</strong></td>' +
+          '<td><span class="badge ' + badgeCls + '">' + esc(st) + '</span></td>' +
+          '<td style="font-size:0.79rem;color:var(--text-secondary);max-width:180px;">' + (r.admin_remarks ? esc(r.admin_remarks) : '—') + '</td>' +
+          '<td style="font-size:0.78rem;color:var(--text-secondary);">' + fmtDate(r.created_at) + '</td>' +
+          '<td><div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">' +
+            (safeUrl ? '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="view-btn">PDF ↗</a>' : '') +
+            '<label class="btn btn-success btn-sm" style="cursor:pointer;">Upload PDF<input type="file" accept="application/pdf" style="display:none;" onchange="uploadPdf(\'' + type + '\',' + r.id + ',this)"></label>' +
+            (st === 'pending' ? '<button type="button" class="btn btn-danger btn-sm" onclick="rejectReq(\'' + type + '\',' + r.id + ')">Reject</button>' : '') +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="deleteReq(\'' + type + '\',' + r.id + ')">Del</button>' +
+          '</div></td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function uploadPdf(type, id, input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('action', 'complete');
+      fd.append('pdf', file);
+      try {
+        const res = await fetch('/api/admin/' + type + '-pdf/' + id, { method: 'PUT', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) alert(data.error || 'Upload failed');
+        else await loadRequests(type);
+      } catch (e) {
+        alert('Upload error: ' + e.message);
+      } finally {
+        input.value = '';
+      }
+    }
+
+    async function rejectReq(type, id) {
+      const remarks = prompt('Rejection reason (fee will be refunded to wallet):', 'Record not found');
+      if (remarks === null) return;
+      const res = await fetch('/api/admin/' + type + '-pdf/' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reject', remarks })
+      });
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || data.error || 'Updated');
+      loadRequests(type);
+    }
+
+    async function deleteReq(type, id) {
+      if (!confirm('Delete this request permanently?')) return;
+      const res = await fetch('/api/admin/' + type + '-pdf/' + id, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) alert(data.error || 'Delete failed');
+      else loadRequests(type);
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/admin/login';
+    }
+
+    fetch('/api/auth/me').then(r => r.json()).then(data => {
+      if (!data.loggedIn || data.userType !== 'admin') {
+        window.location.href = '/admin/login';
+        return;
+      }
+      loadSettings('rc');
+      loadRequests('rc');
+    }).catch(() => { window.location.href = '/admin/login'; });
+  </script>
+</body>
+</html>
