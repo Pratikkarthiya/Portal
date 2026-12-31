@@ -186,10 +186,10 @@ function extractPdfFromJson(json) {
     ? json.pdf_links
     : (nested && typeof nested.pdf_links === 'object' && nested.pdf_links ? nested.pdf_links : {});
 
-  const v1 = pdfLinks.v1 || pdfLinks.primary || '';
-  const v2 = pdfLinks.v2 || pdfLinks.secondary || '';
-  const holderName = String((json && json.name) || nested.name || '').trim();
-  const expiresSoon = Boolean(json && json.links_expire_in_seconds);
+  const v1 = pdfLinks.v1 || pdfLinks.primary || (json && json.pdf_url_chip) || nested.pdf_url_chip || '';
+  const v2 = pdfLinks.v2 || pdfLinks.secondary || (json && json.pdf_url_no_chip) || nested.pdf_url_no_chip || '';
+  const holderName = String((json && (json.name || json.owner_name)) || nested.name || nested.owner_name || '').trim();
+  const expiresSoon = Boolean(json && (json.links_expire_in_seconds || json.expires_in_seconds));
 
   const urlCandidate =
     v1 || v2 ||
