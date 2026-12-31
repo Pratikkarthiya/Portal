@@ -18,7 +18,7 @@
       <button class="btn btn-sm" id="adminLiveSyncPill" onclick="runAdminAutoSync(true)" style="background:rgba(52,199,89,0.12);color:#15803d;border:1px solid rgba(52,199,89,0.28);font-weight:700;font-size:0.78rem;white-space:nowrap;" title="Auto-syncing every 8s (click to sync now)">🟢 Live</button>
       <div style="position:relative;">
         <button class="btn btn-sm" id="adminMenuBtn" onclick="toggleAdminMenu(event)" style="background:rgba(255,255,255,0.65);color:var(--text-main);border:1px solid var(--glass-border);font-weight:800;font-size:1.1rem;line-height:1;padding:0.45rem 0.85rem;border-radius:999px;cursor:pointer;" title="Open Admin Controls" aria-label="Open Admin Menu" aria-expanded="false">⋮</button>
-        <div id="adminMenuPanel" style="display:none;position:absolute;right:0;top:calc(100% + 10px);min-width:260px;background:rgba(255,255,255,0.92);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.65);border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,0.18);padding:0.65rem;z-index:1200;flex-direction:column;gap:0.45rem;">
+        <div id="adminMenuPanel" style="display:none;position:absolute;right:0;top:calc(100% + 10px);min-width:260px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 12px 28px rgba(15,23,42,0.16);padding:0.65rem;z-index:1200;flex-direction:column;gap:0.45rem;">
           <button class="btn btn-sm" id="portalNoticeNavBtn" onclick="closeAdminMenu(); openNoticeSettingsModal()" style="width:100%;justify-content:flex-start;background:rgba(0,113,227,0.12);color:var(--accent-blue);border:1px solid rgba(0,113,227,0.28);font-weight:700;border-radius:10px;" title="Publish an announcement popup to all users">📢 Notice</button>
           <button class="btn btn-sm" id="portalShutdownBtn" onclick="closeAdminMenu(); togglePortalShutdown()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Stop or resume all user work">🟢 Portal Online (Shutdown)</button>
           <button class="btn btn-sm" id="registrationToggleBtn" onclick="closeAdminMenu(); toggleRegistrationStatus()" style="width:100%;justify-content:flex-start;background:rgba(52,199,89,0.16);color:#15803d;border:1px solid rgba(52,199,89,0.35);font-weight:700;border-radius:10px;" title="Open or stop new user self-registration">🟢 Registration Open</button>
@@ -34,7 +34,7 @@
 
   <div class="admin-layout">
     <!-- Merchant & Batch Policy Configuration Banner -->
-    <div style="background:rgba(255,255,255,0.84);backdrop-filter:var(--ios-blur);border:1px solid var(--glass-border);border-radius:var(--radius-ios-sm);padding:0.85rem 1.25rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;box-shadow:var(--glass-shadow);">
+    <div style="background:#ffffff;border:1px solid var(--glass-border);border-radius:var(--radius-ios-sm);padding:0.85rem 1.25rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;box-shadow:var(--glass-shadow);">
       <div style="display:flex;align-items:center;gap:0.75rem;">
         <span style="font-size:1.3rem;">⚡</span>
         <div>
@@ -1154,7 +1154,7 @@
         window.location.href = '/admin/login';
         return;
       }
-      Promise.all([loadStats(), loadUsers(), loadAllApplications(), loadWalletTransactions(), loadBankEvents(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings(), loadDefaultRate()]);
+      Promise.all([loadStats(), loadUsers(), loadShutdownStatus(), loadRegistrationStatus(), loadAdminLlPdfRequests(), loadNoticeStatus(), loadUpiSettings(), loadDefaultRate()]);
       startAdminAutoSync();
       loadWebhookSettings(); loadWebhookLogs();
     });
