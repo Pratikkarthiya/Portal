@@ -101,6 +101,18 @@ export async function getRegistrationState(env) {
   }
 }
 
+export async function getPhotoRequirementState(env) {
+  try {
+    if (!env?.DB) return { photoOptional: false };
+    const row = await env.DB.prepare(
+      "SELECT value FROM system_settings WHERE key = 'photo_optional'"
+    ).first();
+    return { photoOptional: row ? row.value === '1' : false };
+  } catch (e) {
+    return { photoOptional: false };
+  }
+}
+
 export async function getPortalNoticeState(env) {
   try {
     if (!env?.DB) return { enabled: false, title: '', message: '', version: '' };
