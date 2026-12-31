@@ -358,6 +358,23 @@ export async function handleDocUserPost(request, env, cfg) {
     let finalStatus = 'pending';
     let finalPdfUrl = '';
     let apiNote = '';
+    let shouldAutoReject = false;
+    let autoRejectReason = '';
+    let refundedAmount = 0;
+
+    function detectApiRejection(json) {
+      if (!json || typeof json !== 'object') return '';
+      const msg = String(json.message || json.error || json.msg || '').trim();
+      const explicitFail = json.status === false || json.success === false || String(json.status || '').toLowerCase() === 'error' || String(json.status || '').toLowerCase() === 'failed';
+      const notFoundPattern = /(not\s*found|no\s*record|no\s*pdf|invalid\s*(rc|dl|vehicle|licence|license|number)|record\s*does\s*not\s*exist)/i;
+      if (msg && (explicitFail || notFoundPattern.test(msg))) {
+        return msg.slice(0, 200);
+      }
+      if (explicitFail) {
+        return `${cfg.label} not found or failed`;
+      }
+      return '';
+    }
 
     // Dispatch to configured Custom API / Webhook
     try {
@@ -373,8 +390,9 @@ export async function handleDocUserPost(request, env, cfg) {
           if (isTemplateGet) {
             const resolvedUrl = resolveTemplateUrl(targetUrl, cfg, apiKey, docNumber, dob);
             const apiResp = await fetch(resolvedUrl, { method: 'GET', signal: controller.signal });
+            const respType = String(apiResp.headers.get('content-type') || '').toLowerCase();
+
             if (apiResp.ok) {
-              const respType = String(apiResp.headers.get('content-type') || '').toLowerCase();
               let savedPdfUrl = '';
               let savedPdfUrlV2 = '';
               let pdfDataUriForTg = '';
@@ -403,7 +421,15 @@ export async function handleDocUserPost(request, env, cfg) {
                 }
 
                 if (!savedPdfUrl) {
-                  apiNote = `API returned no PDF (${String((json && (json.message || json.error || json.status)) || 'empty response').slice(0, 80)})`;
+                  const rejMsg = detectApiRejection(json);
+                  if (rejMsg) {
+                    shouldAutoReject = true;
+                    autoRejectReason = rejMsg;
+                    apiNote = rejMsg;
+                  } else {
+                    const fallbackMsg = String((json && (json.message || json.error || json.status)) || 'empty response').slice(0, 160);
+                    apiNote = fallbackMsg;
+                  }
                 }
               } else {
                 const buf = await apiResp.arrayBuffer();
@@ -413,7 +439,17 @@ export async function handleDocUserPost(request, env, cfg) {
                     pdfDataUriForTg = `data:application/pdf;base64,${arrayBufferToBase64(buf)}`;
                   }
                 } else {
-                  apiNote = 'API response was not a PDF file';
+                  const textSample = new TextDecoder().decode(buf.slice(0, 500));
+                  let parsedJson = null;
+                  try { parsedJson = JSON.parse(textSample); } catch (e) {}
+                  const rejMsg = detectApiRejection(parsedJson);
+                  if (rejMsg) {
+                    shouldAutoReject = true;
+                    autoRejectReason = rejMsg;
+                    apiNote = rejMsg;
+                  } else {
+                    apiNote = 'API response was not a PDF file';
+                  }
                 }
               }
 
@@ -428,7 +464,18 @@ export async function handleDocUserPost(request, env, cfg) {
                 await notifyCustomerReady(env, cfg, session.user_id, docNumber, successRemark, pdfDataUriForTg);
               }
             } else {
-              apiNote = `API returned HTTP ${apiResp.status}`;
+              let errJson = null;
+              if (respType.includes('application/json')) {
+                errJson = await apiResp.json().catch(() => null);
+              }
+              const rejMsg = detectApiRejection(errJson);
+              if (rejMsg) {
+                shouldAutoReject = true;
+                autoRejectReason = rejMsg;
+                apiNote = rejMsg;
+              } else {
+                apiNote = `API returned HTTP ${apiResp.status}`;
+              }
             }
           } else {
             const headers = { 'Content-Type': 'application/json' };
@@ -460,20 +507,54 @@ export async function handleDocUserPost(request, env, cfg) {
       apiNote = 'API dispatch error';
     }
 
-    if (finalStatus !== 'completed' && apiNote && requestId) {
+    if (shouldAutoReject && requestId) {
+      const rejUpd = await env.DB.prepare(
+        `UPDATE ${cfg.table} SET status = 'rejected', admin_remarks = ?, completed_at = datetime("now") WHERE id = ? AND status = 'pending'`
+      ).bind(autoRejectReason, requestId).run();
+
+      if (rejUpd.meta && rejUpd.meta.changes > 0) {
+        finalStatus = 'rejected';
+        if (fee > 0) {
+          await env.DB.prepare(
+            'UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?'
+          ).bind(fee, session.user_id).run();
+          const balRow = await env.DB.prepare('SELECT wallet_balance FROM users WHERE id = ?').bind(session.user_id).first();
+          newBalance = balRow ? Number(balRow.wallet_balance || 0) : newBalance;
+          await env.DB.prepare(`
+            INSERT INTO wallet_transactions (user_id, type, amount, balance_after, reference_id, description, status)
+            VALUES (?, 'credit', ?, ?, ?, ?, 'approved')
+          `).bind(session.user_id, fee, newBalance, docNumber, `Refund: ${cfg.label} #${docNumber} (${autoRejectReason})`).run();
+          refundedAmount = fee;
+        }
+      }
+    } else if (finalStatus !== 'completed' && apiNote && requestId) {
       try {
         await env.DB.prepare(`UPDATE ${cfg.table} SET admin_remarks = ? WHERE id = ?`).bind(apiNote, requestId).run();
       } catch (e) {}
     }
 
     try {
-      const dobLine = cfg.hasDob ? `\n🎂 <b>DOB:</b> ${escapeTgHtml(dob)}` : '';
+      const dobLine = cfg.hasDob && dob ? `\n🎂 <b>DOB:</b> ${escapeTgHtml(dob)}` : '';
+      const refundLine = refundedAmount > 0 ? `\n↩️ <b>Refunded:</b> ₹${refundedAmount.toFixed(2)}` : '';
       const timeNow = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
       await sendTelegramAlert(
         env,
-        `📄 <b>KP CYBER — NEW ${cfg.label} REQUEST!</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>User:</b> ${escapeTgHtml(user.name)} (${escapeTgHtml(user.email)})\n🪪 <b>Number:</b> <code>${escapeTgHtml(docNumber)}</code>${dobLine}\n💳 <b>Fee:</b> ₹${fee.toFixed(2)}\n📌 <b>Status:</b> ${finalStatus.toUpperCase()}${apiNote ? `\n⚠️ <b>Note:</b> ${escapeTgHtml(apiNote)}` : ''}\n⏰ <b>Time:</b> ${timeNow}\n🔗 <a href="https://kpcyber.in/admin-docs">Open RC / DL Admin</a>`
+        `📄 <b>KP CYBER — ${finalStatus === 'rejected' ? cfg.label + ' AUTO-REJECTED' : 'NEW ' + cfg.label + ' REQUEST'}</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>User:</b> ${escapeTgHtml(user.name)} (${escapeTgHtml(user.email)})\n🪪 <b>Number:</b> <code>${escapeTgHtml(docNumber)}</code>${dobLine}\n💳 <b>Fee:</b> ₹${fee.toFixed(2)}${refundLine}\n📌 <b>Status:</b> ${finalStatus.toUpperCase()}${apiNote ? `\n📝 <b>Remark:</b> ${escapeTgHtml(apiNote)}` : ''}\n⏰ <b>Time:</b> ${timeNow}\n🔗 <a href="https://kpcyber.in/admin-docs">Open RC / DL Admin</a>`
       );
     } catch (e) {}
+
+    if (finalStatus === 'rejected') {
+      const refundNote = refundedAmount > 0 ? ` (₹${refundedAmount.toFixed(2)} refunded to wallet)` : '';
+      return jsonResponse({
+        success: false,
+        refunded: refundedAmount > 0,
+        refundedAmount,
+        requestId,
+        status: 'rejected',
+        walletBalance: newBalance,
+        error: `${autoRejectReason}${refundNote}`
+      }, 400);
+    }
 
     return jsonResponse({
       success: true,

@@ -226,8 +226,10 @@
           okEl.classList.add('show');
           await loadDlPdf();
         } else {
+          if (data.walletBalance !== undefined) walletBalance = Number(data.walletBalance);
           errEl.textContent = data.error || 'Request failed.';
           errEl.classList.add('show');
+          if (data.refunded || data.status === 'rejected') await loadDlPdf();
         }
       } catch (err) {
         errEl.textContent = 'Network error. Please try again.';
