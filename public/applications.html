@@ -131,7 +131,7 @@
         </div>
 
         <div class="form-group">
-          <label for="photoInput">Applicant Photo (JPG/PNG, up to 10 MB) *</label>
+          <label for="photoInput" id="photoLabel">Applicant Photo (JPG/PNG, up to 10 MB) *</label>
           <input type="file" name="photo" id="photoInput" accept="image/*" required onchange="previewPhoto(this)">
           <div class="photo-preview-box" id="photoPreviewBox">
             <img id="photoPreviewImg" src="" alt="Preview">
@@ -385,6 +385,15 @@
       if (!data.loggedIn || data.userType !== 'user') {
         window.location.href = '/login';
         return;
+      }
+      const photoInput = document.getElementById('photoInput');
+      const photoLabel = document.getElementById('photoLabel');
+      if (data.photoOptional) {
+        if (photoInput) photoInput.required = false;
+        if (photoLabel) photoLabel.textContent = 'Applicant Photo (Optional, JPG/PNG, up to 10 MB)';
+      } else {
+        if (photoInput) photoInput.required = true;
+        if (photoLabel) photoLabel.textContent = 'Applicant Photo (JPG/PNG, up to 10 MB) *';
       }
       if (data.user) {
         if (data.user.wallet_balance !== undefined) walletBalance = Number(data.user.wallet_balance);
