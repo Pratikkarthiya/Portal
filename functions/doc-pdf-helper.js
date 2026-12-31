@@ -54,6 +54,7 @@ export async function ensureDocTable(env, cfg) {
         fee_amount REAL NOT NULL DEFAULT 20.00,
         status TEXT DEFAULT 'pending',
         pdf_url TEXT DEFAULT '',
+        pdf_url_v2 TEXT DEFAULT '',
         admin_remarks TEXT DEFAULT '',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         completed_at DATETIME
@@ -68,12 +69,16 @@ export async function ensureDocTable(env, cfg) {
         fee_amount REAL NOT NULL DEFAULT 20.00,
         status TEXT DEFAULT 'pending',
         pdf_url TEXT DEFAULT '',
+        pdf_url_v2 TEXT DEFAULT '',
         admin_remarks TEXT DEFAULT '',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         completed_at DATETIME
       )
     `).run();
   }
+  try {
+    await env.DB.prepare(`ALTER TABLE ${cfg.table} ADD COLUMN pdf_url_v2 TEXT DEFAULT ''`).run();
+  } catch (e) {}
 }
 
 async function ensureUserFeeColumn(env, colName) {
@@ -132,36 +137,112 @@ async function savePdfBinary(env, cfg, buf) {
   return `data:application/pdf;base64,${arrayBufferToBase64(buf)}`;
 }
 
+function isPdfBytes(buf, contentType) {
+  if (!buf || !buf.byteLength) return false;
+  if (String(contentType || '').toLowerCase().includes('application/pdf')) return true;
+  const head = new Uint8Array(buf.slice(0, 5));
+  return head.length >= 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
+}
+
+async function tryPersistExternalPdf(env, cfg, externalUrl, suffix = 'v1') {
+  if (!externalUrl || !isValidHttpUrl(externalUrl)) {
+    return { storedUrl: externalUrl || '', pdfDataUriForTg: '' };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const resp = await fetch(externalUrl, { method: 'GET', signal: controller.signal });
+    if (!resp.ok) return { storedUrl: externalUrl, pdfDataUriForTg: '' };
+    const ct = resp.headers.get('content-type') || '';
+    const buf = await resp.arrayBuffer();
+    if (!isPdfBytes(buf, ct)) return { storedUrl: externalUrl, pdfDataUriForTg: '' };
+
+    let storedUrl = externalUrl;
+    if (env.UPLOADS) {
+      const pdfKey = `${cfg.filePrefix}-${suffix}-${Date.now()}-${Math.round(Math.random() * 1e9)}.pdf`;
+      await env.UPLOADS.put(pdfKey, buf, {
+        httpMetadata: { contentType: 'application/pdf' }
+      });
+      storedUrl = `/api/files/${pdfKey}`;
+    } else if (buf.byteLength <= 1.2 * 1024 * 1024) {
+      // Safe D1 row size limit when R2 is not bound
+      storedUrl = `data:application/pdf;base64,${arrayBufferToBase64(buf)}`;
+    }
+
+    const pdfDataUriForTg = buf.byteLength <= 4 * 1024 * 1024
+      ? `data:application/pdf;base64,${arrayBufferToBase64(buf)}`
+      : '';
+    return { storedUrl, pdfDataUriForTg };
+  } catch (e) {
+    return { storedUrl: externalUrl, pdfDataUriForTg: '' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function extractPdfFromJson(json) {
   const nested = json && typeof json.data === 'object' && json.data ? json.data : {};
+  const pdfLinks = (json && typeof json.pdf_links === 'object' && json.pdf_links)
+    ? json.pdf_links
+    : (nested && typeof nested.pdf_links === 'object' && nested.pdf_links ? nested.pdf_links : {});
+
+  const v1 = pdfLinks.v1 || pdfLinks.primary || '';
+  const v2 = pdfLinks.v2 || pdfLinks.secondary || '';
+  const holderName = String((json && json.name) || nested.name || '').trim();
+  const expiresSoon = Boolean(json && json.links_expire_in_seconds);
+
   const urlCandidate =
+    v1 || v2 ||
     (json && (json.pdf_url || json.pdfUrl || json.download_url || json.downloadUrl || json.file_url || json.fileUrl || json.url || json.link)) ||
     (nested.pdf_url || nested.pdfUrl || nested.download_url || nested.downloadUrl || nested.file_url || nested.fileUrl || nested.url || nested.link) ||
     '';
+  const urlCandidateV2 = (v1 && v2 && String(v2).trim() !== String(v1).trim() && isValidHttpUrl(String(v2).trim()))
+    ? String(v2).trim()
+    : '';
   const b64Candidate =
     (json && (json.pdf_base64 || json.pdfBase64 || json.base64 || (typeof json.pdf === 'string' ? json.pdf : ''))) ||
     (nested.pdf_base64 || nested.pdfBase64 || nested.base64 || (typeof nested.pdf === 'string' ? nested.pdf : '')) ||
     '';
 
   if (urlCandidate && isValidHttpUrl(String(urlCandidate).trim())) {
-    return { pdfUrl: String(urlCandidate).trim(), pdfDataUriForTg: '' };
+    return {
+      pdfUrl: String(urlCandidate).trim(),
+      pdfUrlV2: urlCandidateV2,
+      pdfDataUriForTg: '',
+      holderName,
+      expiresSoon,
+      isExternalUrl: true
+    };
   }
   if (b64Candidate && String(b64Candidate).trim().length > 100) {
     const cleanB64 = String(b64Candidate).trim().replace(/^data:application\/pdf;base64,/i, '');
     const dataUri = `data:application/pdf;base64,${cleanB64}`;
     return {
       pdfUrl: dataUri,
-      pdfDataUriForTg: cleanB64.length <= 5.5 * 1024 * 1024 ? dataUri : ''
+      pdfUrlV2: '',
+      pdfDataUriForTg: cleanB64.length <= 5.5 * 1024 * 1024 ? dataUri : '',
+      holderName,
+      expiresSoon: false,
+      isExternalUrl: false
     };
   }
-  return { pdfUrl: '', pdfDataUriForTg: '' };
+  return { pdfUrl: '', pdfUrlV2: '', pdfDataUriForTg: '', holderName, expiresSoon: false, isExternalUrl: false };
+}
+
+function toDobDmy(dob) {
+  const s = String(dob || '').trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return iso ? `${iso[3]}-${iso[2]}-${iso[1]}` : s;
 }
 
 function resolveTemplateUrl(targetUrl, cfg, apiKey, docNumber, dob) {
+  const dobStr = String(dob || '').trim();
+  const dobDmy = toDobDmy(dobStr);
   return targetUrl
     .replace(/\{(your_key|key)\}/gi, () => encodeURIComponent(apiKey))
     .replace(/\{(rcNum|rc_no|rcNumber|vehNum|regNo|dlNum|dl_no|dlNumber|applNum|app_no|number)\}/gi, () => encodeURIComponent(docNumber))
-    .replace(/\{(dob|date_of_birth|dateOfBirth)\}/gi, () => encodeURIComponent(dob || ''));
+    .replace(/\{(dob_dmy|dobDmy)\}/gi, () => encodeURIComponent(dobDmy))
+    .replace(/\{(dob|date_of_birth|dateOfBirth|dob_ymd)\}/gi, () => encodeURIComponent(dobStr));
 }
 
 async function notifyCustomerReady(env, cfg, userId, docNumber, remarks, pdfDataUriForTg) {
@@ -186,8 +267,8 @@ export async function handleDocUserGet(request, env, cfg) {
   const fee = await getEffectiveDocFee(env, cfg, session.user_id);
   const user = await env.DB.prepare('SELECT wallet_balance FROM users WHERE id = ?').bind(session.user_id).first();
   const cols = cfg.hasDob
-    ? `id, ${cfg.numberCol} AS doc_number, date_of_birth, fee_amount, status, pdf_url, admin_remarks, created_at, completed_at`
-    : `id, ${cfg.numberCol} AS doc_number, fee_amount, status, pdf_url, admin_remarks, created_at, completed_at`;
+    ? `id, ${cfg.numberCol} AS doc_number, date_of_birth, fee_amount, status, pdf_url, pdf_url_v2, admin_remarks, created_at, completed_at`
+    : `id, ${cfg.numberCol} AS doc_number, fee_amount, status, pdf_url, pdf_url_v2, admin_remarks, created_at, completed_at`;
   const { results } = await env.DB.prepare(
     `SELECT ${cols} FROM ${cfg.table} WHERE user_id = ? ORDER BY id DESC LIMIT 100`
   ).bind(session.user_id).all();
@@ -281,10 +362,10 @@ export async function handleDocUserPost(request, env, cfg) {
       if (apiEnabled && targetUrl && isValidHttpUrl(targetUrl)) {
         const storedKey = (await getSetting(env, cfg.apiKeySetting)).trim();
         const apiKey = storedKey || String(env[cfg.apiKeyEnv] || '').trim();
-        const isTemplateGet = /\{(your_key|key|rcNum|rc_no|rcNumber|vehNum|regNo|dlNum|dl_no|dlNumber|dob|date_of_birth|dateOfBirth|applNum|app_no|number)\}/i.test(targetUrl);
+        const isTemplateGet = /\{(your_key|key|rcNum|rc_no|rcNumber|vehNum|regNo|dlNum|dl_no|dlNumber|dob|dob_dmy|dobDmy|dob_ymd|date_of_birth|dateOfBirth|applNum|app_no|number)\}/i.test(targetUrl);
 
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), isTemplateGet ? 20000 : 5000);
+        const timer = setTimeout(() => controller.abort(), isTemplateGet ? 25000 : 5000);
         try {
           if (isTemplateGet) {
             const resolvedUrl = resolveTemplateUrl(targetUrl, cfg, apiKey, docNumber, dob);
@@ -292,21 +373,38 @@ export async function handleDocUserPost(request, env, cfg) {
             if (apiResp.ok) {
               const respType = String(apiResp.headers.get('content-type') || '').toLowerCase();
               let savedPdfUrl = '';
+              let savedPdfUrlV2 = '';
               let pdfDataUriForTg = '';
+              let successRemark = `Auto-fetched via ${cfg.label} API`;
 
               if (respType.includes('application/json')) {
                 const json = await apiResp.json().catch(() => null);
                 const extracted = extractPdfFromJson(json);
                 savedPdfUrl = extracted.pdfUrl;
+                savedPdfUrlV2 = extracted.pdfUrlV2 || '';
                 pdfDataUriForTg = extracted.pdfDataUriForTg;
+
+                if (extracted.holderName) {
+                  successRemark = `${extracted.holderName} (Auto-fetched)`;
+                }
+
+                // Persist expiring proxy links (e.g. links_expire_in_seconds: 600) so downloads keep working
+                if (savedPdfUrl && extracted.isExternalUrl && (extracted.expiresSoon || env.UPLOADS)) {
+                  const p1 = await tryPersistExternalPdf(env, cfg, savedPdfUrl, 'v1');
+                  savedPdfUrl = p1.storedUrl;
+                  if (p1.pdfDataUriForTg) pdfDataUriForTg = p1.pdfDataUriForTg;
+                }
+                if (savedPdfUrlV2 && (extracted.expiresSoon || env.UPLOADS)) {
+                  const p2 = await tryPersistExternalPdf(env, cfg, savedPdfUrlV2, 'v2');
+                  savedPdfUrlV2 = p2.storedUrl;
+                }
+
                 if (!savedPdfUrl) {
                   apiNote = `API returned no PDF (${String((json && (json.message || json.error || json.status)) || 'empty response').slice(0, 80)})`;
                 }
               } else {
                 const buf = await apiResp.arrayBuffer();
-                const head = new Uint8Array(buf.slice(0, 5));
-                const isPdfMagic = head.length >= 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
-                if (buf.byteLength > 0 && (respType.includes('application/pdf') || isPdfMagic)) {
+                if (isPdfBytes(buf, respType)) {
                   savedPdfUrl = await savePdfBinary(env, cfg, buf);
                   if (buf.byteLength <= 4 * 1024 * 1024) {
                     pdfDataUriForTg = `data:application/pdf;base64,${arrayBufferToBase64(buf)}`;
@@ -319,12 +417,12 @@ export async function handleDocUserPost(request, env, cfg) {
               if (savedPdfUrl && requestId) {
                 await env.DB.prepare(`
                   UPDATE ${cfg.table}
-                  SET status = 'completed', pdf_url = ?, admin_remarks = ?, completed_at = datetime("now")
+                  SET status = 'completed', pdf_url = ?, pdf_url_v2 = ?, admin_remarks = ?, completed_at = datetime("now")
                   WHERE id = ?
-                `).bind(savedPdfUrl, `Auto-fetched via ${cfg.label} API`, requestId).run();
+                `).bind(savedPdfUrl, savedPdfUrlV2, successRemark, requestId).run();
                 finalStatus = 'completed';
                 finalPdfUrl = savedPdfUrl;
-                await notifyCustomerReady(env, cfg, session.user_id, docNumber, '', pdfDataUriForTg);
+                await notifyCustomerReady(env, cfg, session.user_id, docNumber, successRemark, pdfDataUriForTg);
               }
             } else {
               apiNote = `API returned HTTP ${apiResp.status}`;
@@ -452,7 +550,7 @@ export async function handleDocAdminList(request, env, cfg) {
   const dobCol = cfg.hasDob ? 'r.date_of_birth,' : '';
   const { results } = await env.DB.prepare(`
     SELECT r.id, r.user_id, r.${cfg.numberCol} AS doc_number, ${dobCol}
-           r.fee_amount, r.status, r.pdf_url, r.admin_remarks, r.created_at, r.completed_at,
+           r.fee_amount, r.status, r.pdf_url, r.pdf_url_v2, r.admin_remarks, r.created_at, r.completed_at,
            u.name AS user_name, u.email AS user_email
     FROM ${cfg.table} r
     LEFT JOIN users u ON r.user_id = u.id
