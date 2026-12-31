@@ -378,7 +378,7 @@
             </div>
 
             <div class="form-group">
-              <label>Applicant Photo (Up to 10 MB) *</label>
+              <label id="photoLabel">Applicant Photo (Up to 10 MB) *</label>
               <label class="kp-upload-zone" for="photoInput">
                 <span style="font-size:1.5rem;">📷</span>
                 <div style="flex:1;min-width:0;">
@@ -1228,6 +1228,19 @@
       }
       if (data.upiConfig) {
         applyUpiConfigToUi(data.upiConfig);
+      }
+      {
+        const pInput = document.getElementById('photoInput');
+        const pLabel = document.getElementById('photoLabel');
+        const pZone = document.getElementById('photoZoneTitle');
+        if (data.photoOptional) {
+          if (pInput) pInput.required = false;
+          if (pLabel) pLabel.textContent = 'Applicant Photo (Optional, up to 10 MB)';
+          if (pZone) pZone.textContent = 'Tap to choose photo (Optional)';
+        } else {
+          if (pInput) pInput.required = true;
+          if (pLabel) pLabel.textContent = 'Applicant Photo (Up to 10 MB) *';
+        }
       }
       if (data.portalNotice && data.portalNotice.enabled && data.portalNotice.message) {
         activePortalNotice = data.portalNotice;
