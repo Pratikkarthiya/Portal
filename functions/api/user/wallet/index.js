@@ -134,14 +134,23 @@ export async function onRequestPost({ request, env }) {
       }, 400);
     }
 
-    // Mark bank event as used
-    await env.DB.prepare(
-      'UPDATE bank_events SET used_by_user_id = ?, used_for = "wallet" WHERE id = ?'
+    // Atomically claim bank event so concurrent requests cannot double-credit the same UTR
+    const claimRes = await env.DB.prepare(
+      'UPDATE bank_events SET used_by_user_id = ?, used_for = "wallet" WHERE id = ? AND used_by_user_id IS NULL'
     ).bind(session.user_id, bankEvent.id).run();
 
-    // Legitimate bank payment verified -> Credit wallet balance
-    const newBalance = currentBalance + amount;
-    await env.DB.prepare('UPDATE users SET wallet_balance = ? WHERE id = ?').bind(newBalance, session.user_id).run();
+    if (!claimRes.meta || claimRes.meta.changes === 0) {
+      return jsonResponse({
+        error: `❌ Payment Rejected: UTR "${utrNumber}" was already claimed and credited to an account.`
+      }, 400);
+    }
+
+    // Legitimate bank payment verified -> Atomically credit wallet balance
+    await env.DB.prepare(
+      'UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?'
+    ).bind(amount, session.user_id).run();
+    const balRow = await env.DB.prepare('SELECT wallet_balance FROM users WHERE id = ?').bind(session.user_id).first();
+    const newBalance = balRow ? Number(balRow.wallet_balance || 0) : (currentBalance + amount);
 
     const res = await env.DB.prepare(`
       INSERT INTO wallet_transactions (user_id, type, amount, balance_after, reference_id, description, receipt_url, status, created_at)
