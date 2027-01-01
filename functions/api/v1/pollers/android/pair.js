@@ -1,16 +1,28 @@
-import { jsonResponse } from '../../../../utils.js';
+import { getSession, jsonResponse } from '../../../../utils.js';
+import { getAllowedObserverSecrets } from '../../../../payment-verifier.js';
 
-export async function onRequestPost({ request }) {
+export async function onRequestPost({ request, env }) {
   try {
+    const session = await getSession(request, env);
+    if (!session || session.user_type !== 'admin') {
+      return jsonResponse({ error: 'Admin login required to pair a payment observer device' }, 401);
+    }
+
+    const secrets = await getAllowedObserverSecrets(env);
+    if (secrets.length === 0) {
+      return jsonResponse({
+        error: 'No observer secret configured. Set OBSERVER_SECRET (or GMAIL_OBSERVER_SECRET / LL_WORKER_SECRET) in Cloudflare Pages first.'
+      }, 400);
+    }
+
     const body = await request.json().catch(() => ({}));
     const deviceName = body.deviceName ? String(body.deviceName).replace(/[^a-zA-Z0-9_-]/g, '-') : 'ANDROID-PHONE';
     const deviceId = 'OBSERVER-' + deviceName.toUpperCase();
-    const signingKey = 'youpi-secret-key-2024';
 
     return jsonResponse({
       paired: true,
-      deviceId: deviceId,
-      signingKey: signingKey,
+      deviceId,
+      signingKey: secrets[0],
       merchantId: '00000000-0000-0000-0000-000000000001'
     });
   } catch (err) {
