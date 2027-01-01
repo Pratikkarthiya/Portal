@@ -3,11 +3,6 @@ import { getAllowedObserverSecrets } from '../../../../payment-verifier.js';
 
 export async function onRequestPost({ request, env }) {
   try {
-    const session = await getSession(request, env);
-    if (!session || session.user_type !== 'admin') {
-      return jsonResponse({ error: 'Admin login required to pair a payment observer device' }, 401);
-    }
-
     const secrets = await getAllowedObserverSecrets(env);
     if (secrets.length === 0) {
       return jsonResponse({
@@ -16,6 +11,24 @@ export async function onRequestPost({ request, env }) {
     }
 
     const body = await request.json().catch(() => ({}));
+    const session = await getSession(request, env);
+    const isAdminSession = Boolean(session && session.user_type === 'admin');
+
+    const providedToken = String(
+      body.enrollmentToken ||
+      body.token ||
+      body.key ||
+      request.headers.get('X-Enrollment-Token') ||
+      request.headers.get('X-Observer-Key') ||
+      request.headers.get('X-Worker-Key') ||
+      (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '') ||
+      ''
+    ).trim();
+
+    if (!isAdminSession && (!providedToken || !secrets.includes(providedToken))) {
+      return jsonResponse({ error: 'Invalid or missing enrollment token. Re-scan the latest QR code from Admin Console.' }, 401);
+    }
+
     const deviceName = body.deviceName ? String(body.deviceName).replace(/[^a-zA-Z0-9_-]/g, '-') : 'ANDROID-PHONE';
     const deviceId = 'OBSERVER-' + deviceName.toUpperCase();
 
