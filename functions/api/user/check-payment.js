@@ -1,4 +1,5 @@
 import { getSession, jsonResponse } from '../../utils.js';
+import { ensureBankEventsTable, ensurePaymentIntentsTable, fulfillPaymentIntent } from '../../payment-verifier.js';
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
@@ -7,10 +8,70 @@ export async function onRequestGet({ request, env }) {
   }
 
   const url = new URL(request.url);
+  const intentId = parseInt(url.searchParams.get('intentId') || '0', 10);
   const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
-  // Default to checking last 2 minutes if since is not provided or invalid; clamp to 24h max
   const rawLookback = sinceMs > 0 ? Math.floor((Date.now() - sinceMs) / 1000) : 120;
   const lookbackSeconds = Math.min(86400, Math.max(1, rawLookback));
+
+  // 0. Check specific Dynamic QR Payment Intent (zero-UTR auto-verify)
+  if (intentId > 0) {
+    try {
+      await ensurePaymentIntentsTable(env);
+      await ensureBankEventsTable(env);
+
+      const intent = await env.DB.prepare(
+        'SELECT id, user_id, purpose, base_amount, payable_amount, status, utr, created_at, expires_at FROM payment_intents WHERE id = ? AND user_id = ?'
+      ).bind(intentId, session.user_id).first();
+
+      if (intent) {
+        if (intent.status === 'verified') {
+          const userRow = await env.DB.prepare('SELECT wallet_balance FROM users WHERE id = ?').bind(session.user_id).first();
+          const bal = userRow ? Number(userRow.wallet_balance || 0) : 0;
+          return jsonResponse({
+            success: true,
+            verified: true,
+            type: intent.purpose === 'application' ? 'application_wallet' : 'wallet',
+            intentId: intent.id,
+            amount: Number(intent.payable_amount),
+            utr: intent.utr || 'AUTO-VERIFIED',
+            newBalance: bal,
+            walletBalance: bal,
+            title: intent.purpose === 'application' ? 'QR Payment Verified!' : 'Wallet Top-Up Confirmed!',
+            message: `₹${Number(intent.payable_amount).toFixed(2)} received and verified automatically!`
+          });
+        }
+
+        if (intent.status === 'pending') {
+          const bankEvent = await env.DB.prepare(`
+            SELECT id, utr, amount
+            FROM bank_events
+            WHERE used_by_user_id IS NULL
+              AND created_at >= datetime(?, '-60 seconds')
+              AND ABS(amount - ?) <= 0.005
+            ORDER BY id DESC LIMIT 1
+          `).bind(intent.created_at, Number(intent.payable_amount)).first();
+
+          if (bankEvent) {
+            const res = await fulfillPaymentIntent(env, intent, bankEvent, 'qr_poll');
+            if (res && res.matched) {
+              return jsonResponse({
+                success: true,
+                verified: true,
+                type: res.type,
+                intentId: intent.id,
+                amount: res.amount,
+                utr: res.utr,
+                newBalance: res.newBalance,
+                walletBalance: res.walletBalance,
+                title: intent.purpose === 'application' ? 'QR Payment Verified!' : 'Wallet Top-Up Confirmed!',
+                message: `₹${Number(res.amount).toFixed(2)} received and verified automatically!`
+              });
+            }
+          }
+        }
+      }
+    } catch (e) {}
+  }
 
   // 1. Check for recently paid applications
   const recentApp = await env.DB.prepare(`
@@ -41,15 +102,17 @@ export async function onRequestGet({ request, env }) {
   `).bind(session.user_id, lookbackSeconds).first();
 
   if (recentWallet) {
+    const bal = Number(recentWallet.balance_after || 0);
     return jsonResponse({
       success: true,
       verified: true,
       type: 'wallet',
       amount: recentWallet.amount,
       utr: recentWallet.reference_id || 'N/A',
-      newBalance: recentWallet.balance_after,
+      newBalance: bal,
+      walletBalance: bal,
       title: 'Wallet Top-Up Confirmed!',
-      message: `₹${Number(recentWallet.amount).toFixed(2)} has been credited to your prepaid wallet! New balance: ₹${Number(recentWallet.balance_after).toFixed(2)}.`
+      message: `₹${Number(recentWallet.amount).toFixed(2)} has been credited to your prepaid wallet! New balance: ₹${bal.toFixed(2)}.`
     });
   }
 

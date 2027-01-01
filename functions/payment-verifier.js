@@ -15,6 +15,99 @@ export async function ensureBankEventsTable(env) {
   `).run();
 }
 
+export async function ensurePaymentIntentsTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS payment_intents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      purpose TEXT NOT NULL DEFAULT 'wallet',
+      base_amount REAL NOT NULL,
+      payable_amount REAL NOT NULL,
+      note TEXT DEFAULT '',
+      status TEXT DEFAULT 'pending',
+      utr TEXT DEFAULT '',
+      expires_at DATETIME NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+}
+
+/**
+ * Atomically claims a bank_events row + fulfills a pending QR payment_intent by crediting
+ * the exact received amount to the user's prepaid wallet (safe even if browser closes).
+ */
+export async function fulfillPaymentIntent(env, intent, bankEvent, source = 'qr') {
+  const effectiveAmt = Number(bankEvent.amount || 0);
+  const cleanUtr = String(bankEvent.utr || '').trim();
+  if (!intent || !bankEvent || effectiveAmt <= 0) {
+    return { matched: false };
+  }
+
+  const claimRes = await env.DB.prepare(
+    "UPDATE bank_events SET used_by_user_id = ?, used_for = ? WHERE id = ? AND used_by_user_id IS NULL"
+  ).bind(intent.user_id, `qr_${intent.purpose}`, bankEvent.id).run();
+
+  if (!claimRes.meta || claimRes.meta.changes === 0) {
+    return { matched: false, alreadyUsed: true };
+  }
+
+  const intentRes = await env.DB.prepare(
+    "UPDATE payment_intents SET status = 'verified', utr = ? WHERE id = ? AND status = 'pending'"
+  ).bind(cleanUtr, intent.id).run();
+
+  if (!intentRes.meta || intentRes.meta.changes === 0) {
+    return { matched: false, alreadyUsed: true };
+  }
+
+  await env.DB.prepare(
+    'UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?'
+  ).bind(effectiveAmt, intent.user_id).run();
+
+  const userRow = await env.DB.prepare(
+    'SELECT name, email, wallet_balance, telegram_chat_id FROM users WHERE id = ?'
+  ).bind(intent.user_id).first();
+  const newBal = userRow ? Number(userRow.wallet_balance || 0) : effectiveAmt;
+
+  await env.DB.prepare(`
+    INSERT INTO wallet_transactions (user_id, type, amount, balance_after, reference_id, description, status, created_at)
+    VALUES (?, 'credit', ?, ?, ?, ?, 'approved', datetime('now'))
+  `).bind(
+    intent.user_id,
+    effectiveAmt,
+    newBal,
+    cleanUtr,
+    `Auto-Verified QR Payment (${intent.purpose === 'application' ? 'Application' : 'Wallet Top-up'})`
+  ).run();
+
+  try {
+    const timeNow = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    await sendTelegramAlert(
+      env,
+      `⚡ <b>KP CYBER — AUTO-VERIFIED QR PAYMENT (${escapeTgHtml(source.toUpperCase())})</b>\n━━━━━━━━━━━━━━━━━━\n👤 <b>User:</b> ${escapeTgHtml(userRow?.name || 'User #' + intent.user_id)}\n🎯 <b>Purpose:</b> ${escapeTgHtml(intent.purpose)}\n💵 <b>Exact Amount:</b> ₹${effectiveAmt.toFixed(2)}\n🏦 <b>New Wallet Balance:</b> ₹${newBal.toFixed(2)}\n🧾 <b>UTR:</b> <code>${escapeTgHtml(cleanUtr)}</code>\n⏰ <b>Time:</b> ${timeNow}`
+    );
+    if (userRow && userRow.telegram_chat_id) {
+      await sendTelegramToChat(
+        env,
+        userRow.telegram_chat_id,
+        `⚡ <b>QR Payment Auto-Verified!</b>\n💵 Received: ₹${effectiveAmt.toFixed(2)}\n🏦 New Wallet Balance: ₹${newBal.toFixed(2)}\n🧾 UTR: <code>${escapeTgHtml(cleanUtr)}</code>`
+      );
+    }
+  } catch (e) {}
+
+  return {
+    success: true,
+    matched: true,
+    type: intent.purpose === 'application' ? 'application_wallet' : 'wallet',
+    intentId: intent.id,
+    updatedCount: 1,
+    utr: cleanUtr,
+    amount: effectiveAmt,
+    creditedAmount: effectiveAmt,
+    newBalance: newBal,
+    walletBalance: newBal
+  };
+}
+
 export async function getAllowedObserverSecrets(env) {
   const secrets = [
     env?.OBSERVER_SECRET,
@@ -291,6 +384,26 @@ export async function reconcileBankEvent(env, { utr, amount, senderVpa = '', raw
       amount: effectiveAmt
     };
   }
+
+  // 3. Check active Dynamic QR payment_intents matching this exact payable amount (zero-UTR auto-verify!)
+  try {
+    await ensurePaymentIntentsTable(env);
+    const matchingIntent = await env.DB.prepare(`
+      SELECT id, user_id, purpose, base_amount, payable_amount, note
+      FROM payment_intents
+      WHERE status = 'pending'
+        AND expires_at > datetime('now')
+        AND ABS(payable_amount - ?) <= 0.005
+      ORDER BY id DESC LIMIT 1
+    `).bind(effectiveAmt).first();
+
+    if (matchingIntent) {
+      const qrResult = await fulfillPaymentIntent(env, matchingIntent, { id: bankEvent.id, utr: cleanUtr, amount: effectiveAmt }, source);
+      if (qrResult && qrResult.matched) {
+        return qrResult;
+      }
+    }
+  } catch (e) {}
 
   // No pending request yet — event is stored safely in bank_events for instant match when user submits UTR
   return {
