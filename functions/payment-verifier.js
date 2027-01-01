@@ -136,10 +136,21 @@ export async function getAllowedObserverSecrets(env) {
 }
 
 export async function verifyObserverKey(request, env) {
+  let queryKey = '';
+  try {
+    const u = new URL(request.url);
+    queryKey = u.searchParams.get('key') || u.searchParams.get('token') || '';
+  } catch (e) {}
+
   const provided = String(
     request.headers.get('X-Observer-Key') ||
     request.headers.get('X-Worker-Key') ||
+    request.headers.get('X-Enrollment-Token') ||
+    request.headers.get('X-Signing-Key') ||
+    request.headers.get('X-Device-Key') ||
+    request.headers.get('X-Youpi-Key') ||
     (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '') ||
+    queryKey ||
     ''
   ).trim();
 
