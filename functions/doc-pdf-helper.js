@@ -40,6 +40,22 @@ export const DOC_CONFIGS = {
     webhookEvent: 'dl_pdf.requested',
     filePrefix: 'dlpdf',
     userFeeCol: 'dl_pdf_fee'
+  },
+  voter: {
+    key: 'voter',
+    label: 'Voter PDF',
+    table: 'voter_pdf_requests',
+    numberCol: 'epic_number',
+    hasDob: false,
+    feeSettingKey: 'voter_pdf_fee',
+    apiEnabledKey: 'voter_pdf_api_enabled',
+    apiUrlKey: 'voter_pdf_api_url',
+    apiKeySetting: 'voter_pdf_api_key',
+    apiKeyEnv: 'VOTER_PDF_API_KEY',
+    defaultFee: 20.00,
+    webhookEvent: 'voter_pdf.requested',
+    filePrefix: 'voterpdf',
+    userFeeCol: 'voter_pdf_fee'
   }
 };
 
@@ -240,7 +256,7 @@ function resolveTemplateUrl(targetUrl, cfg, apiKey, docNumber, dob) {
   const dobDmy = toDobDmy(dobStr);
   return targetUrl
     .replace(/\{(your_key|key)\}/gi, () => encodeURIComponent(apiKey))
-    .replace(/\{(rc|rcNum|rc_no|rcNumber|vehNum|regNo|dl|dlNum|dl_no|dlNumber|applNum|app_no|number)\}/gi, () => encodeURIComponent(docNumber))
+    .replace(/\{(rc|rcNum|rc_no|rcNumber|vehNum|regNo|dl|dlNum|dl_no|dlNumber|epic|epic_no|epicNumber|voter|voter_no|applNum|app_no|number)\}/gi, () => encodeURIComponent(docNumber))
     .replace(/\{(dob_dmy|dobDmy)\}/gi, () => encodeURIComponent(dobDmy))
     .replace(/\{(dob|date_of_birth|dateOfBirth|dob_ymd)\}/gi, () => encodeURIComponent(dobStr));
 }
@@ -296,7 +312,7 @@ export async function handleDocUserPost(request, env, cfg) {
     await ensureDocTable(env, cfg);
 
     const body = await request.json().catch(() => ({}));
-    const docNumber = String(body.number || body.rcNumber || body.dlNumber || '').trim().toUpperCase().replace(/\s+/g, '');
+    const docNumber = String(body.number || body.rcNumber || body.dlNumber || body.epicNumber || body.epic || '').trim().toUpperCase().replace(/\s+/g, '');
     const dob = cfg.hasDob ? String(body.dateOfBirth || body.dob || '').trim() : '';
 
     if (!docNumber || docNumber.length < 6) {
@@ -382,7 +398,7 @@ export async function handleDocUserPost(request, env, cfg) {
       if (apiEnabled && targetUrl && isValidHttpUrl(targetUrl)) {
         const storedKey = (await getSetting(env, cfg.apiKeySetting)).trim();
         const apiKey = storedKey || String(env[cfg.apiKeyEnv] || '').trim();
-        const isTemplateGet = /\{(your_key|key|rc|rcNum|rc_no|rcNumber|vehNum|regNo|dl|dlNum|dl_no|dlNumber|dob|dob_dmy|dobDmy|dob_ymd|date_of_birth|dateOfBirth|applNum|app_no|number)\}/i.test(targetUrl);
+        const isTemplateGet = /\{(your_key|key|rc|rcNum|rc_no|rcNumber|vehNum|regNo|dl|dlNum|dl_no|dlNumber|epic|epic_no|epicNumber|voter|voter_no|dob|dob_dmy|dobDmy|dob_ymd|date_of_birth|dateOfBirth|applNum|app_no|number)\}/i.test(targetUrl);
 
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), isTemplateGet ? 25000 : 5000);
