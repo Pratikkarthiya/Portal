@@ -250,8 +250,13 @@ export function isDebitAlert(text) {
 
 export function extractUtr(text) {
   const s = String(text || '');
+  // 1. Axis/HDFC/ICICI/SBI UPI string format: UPI/P2A/123456789012/... or UPI/P2M/123456789012/...
+  const upiSlashMatch = s.match(/UPI\/[A-Z0-9]+\/(\d{12})\b/i);
+  if (upiSlashMatch) return upiSlashMatch[1];
+  // 2. Explicit labeled UTR / UPI Ref / RRN / Ref No
   const explicitMatch = s.match(/(?:utr|upi\s*ref(?:erence)?(?:\s*no\.?)?|rrn|ref(?:erence)?\s*(?:no\.?|id|#)?)\s*[:\-]?\s*(\d{12})\b/i);
   if (explicitMatch) return explicitMatch[1];
+  // 3. Fallback: standalone 12-digit number
   const fallbackMatch = s.match(/\b(\d{12})\b/);
   return fallbackMatch ? fallbackMatch[1] : null;
 }
@@ -263,8 +268,8 @@ export function extractReceivedAmount(text) {
     .replace(/(?:updated|available|avl|closing|current|new|total)\s*bal(?:ance)?\s*[:\-]?\s*(?:₹|rs\.?|inr)?\s*[\d,]+(?:\.\d{1,2})?/gi, ' ');
 
   const creditPatterns = [
-    /(?:successfully\s+received|received|credited(?:\s+with|\s+by|\s+for)?|deposited)\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i,
-    /(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:has\s+been\s+)?(?:credited|received|deposited)/i
+    /(?:amount\s+credited|successfully\s+received|received|credited(?:\s+with|\s+by|\s+for)?|deposited)\s*[:\-]?\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i,
+    /(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:was|has\s+been|is)?\s*(?:credited|received|deposited)/i
   ];
   for (const re of creditPatterns) {
     const m = cleaned.match(re);
