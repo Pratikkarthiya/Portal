@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RC &amp; DL PDF Admin — KP Cyber</title>
+  <title>RC, DL &amp; Voter PDF Admin — KP Cyber</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <nav class="navbar">
     <a class="logo" href="/admin">
       <div class="logo-icon" style="background:var(--accent-purple-gradient);">🛡️</div>
-      <span>RC &amp; DL PDF Admin</span>
+      <span>RC, DL &amp; Voter PDF Admin</span>
     </a>
     <div class="nav-links">
       <a href="/admin">← Back to Admin Console</a>
@@ -22,6 +22,7 @@
     <div class="ios-segmented-tabs" id="docTabs">
       <button class="ios-tab-btn active" data-doc="rc" onclick="switchDocTab('rc')">🚗 RC PDF Management</button>
       <button class="ios-tab-btn" data-doc="dl" onclick="switchDocTab('dl')">🪪 DL PDF Management</button>
+      <button class="ios-tab-btn" data-doc="voter" onclick="switchDocTab('voter')">🗳️ Voter PDF Management</button>
     </div>
 
     <!-- RC PDF Panel -->
@@ -121,10 +122,59 @@
         </div>
       </div>
     </section>
+
+    <!-- Voter PDF Panel -->
+    <section class="dashboard-section" id="panel-voter">
+      <div class="submit-card">
+        <h3>Voter PDF API Settings</h3>
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.85rem;">
+          GET template placeholders: <code>{your_key}</code>, <code>{epic}</code> (or <code>{epic_no}</code>, <code>{epicNumber}</code>). Supports <code>pdf_url</code> &amp; <code>expires_in_seconds</code>.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;">
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;">
+            <input type="checkbox" id="voterEnabled"> Enable
+          </label>
+          <input type="url" id="voterUrl" placeholder="https://api.example.com/api.php?service=voter-pdf&key={your_key}&epic={epic}" style="flex:1;min-width:250px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="password" id="voterKey" placeholder="API Key (leave blank to keep)" style="min-width:200px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <input type="number" id="voterFee" min="0" step="0.01" placeholder="Fee (₹)" style="width:110px;padding:0.5rem 0.7rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.84rem;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveSettings('voter')">Save Settings</button>
+          <span id="voterSettingsMsg" style="font-size:0.8rem;font-weight:600;"></span>
+        </div>
+      </div>
+
+      <div class="users-table-wrapper">
+        <div class="table-header">
+          <h3>Voter PDF Requests</h3>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <input type="text" id="voterSearch" placeholder="Search EPIC / user..." oninput="renderRequests('voter')" style="padding:0.42rem 0.75rem;border:1px solid var(--border-strong);border-radius:8px;font-size:0.83rem;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadRequests('voter')">Refresh</button>
+          </div>
+        </div>
+        <div class="table-scroll-container">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>User</th>
+                <th>EPIC Number</th>
+                <th>Fee</th>
+                <th>Status</th>
+                <th>Remarks</th>
+                <th>Date</th>
+                <th>PDF / Actions</th>
+              </tr>
+            </thead>
+            <tbody id="voterBody">
+              <tr><td colspan="8" class="empty-state">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
-    const cache = { rc: [], dl: [] };
+    const cache = { rc: [], dl: [], voter: [] };
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,6 +190,7 @@
       document.querySelectorAll('#docTabs .ios-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.doc === type));
       document.getElementById('panel-rc').classList.toggle('active', type === 'rc');
       document.getElementById('panel-dl').classList.toggle('active', type === 'dl');
+      document.getElementById('panel-voter').classList.toggle('active', type === 'voter');
       loadSettings(type);
       loadRequests(type);
     }
