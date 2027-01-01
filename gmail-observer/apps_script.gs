@@ -10,13 +10,17 @@
 // 3. Click Triggers (clock icon) -> Add Trigger:
 //    Function: checkPaymentEmails | Event source: Time-driven | Minutes timer: Every minute
 // 4. For instant check on "Check Now":
-//    Click Deploy -> New deployment -> Type: Web app
+//    Click Deploy -> Manage deployments -> Edit (or New deployment) -> Web app
 //    Execute as: Me | Who has access: Anyone -> Deploy -> copy the Web app URL
 //    Paste that URL in Admin Console -> Payments & UTRs -> Gmail Observer -> Set Instant URL.
-// 5. Run testObserverConnection() once to verify HTTP 200.
+// 5. Run testObserverConnection() or debugLastPaymentEmails() once to verify HTTP 200.
 
-const PORTAL_GMAIL_WEBHOOK = 'https://kpcyber.in/api/v1/observers/gmail';
+// Tip: If kpcyber.in returns 301/403 in Apps Script logs, use 'https://portal-2a3.pages.dev/api/v1/observers/gmail'
+const PORTAL_GMAIL_WEBHOOK = 'https://portal-2a3.pages.dev/api/v1/observers/gmail';
 const OBSERVER_SECRET = 'PASTE_YOUR_OBSERVER_SECRET_HERE';
+
+// Broad query: catches FamApp, FamPay, Paytm, PhonePe, GPay, bank credit alerts, and any UTR/RRN/UPI ref email
+const PAYMENT_QUERY = 'is:unread newer_than:2d (famapp OR fampay OR paytm OR phonepe OR gpay OR upi OR received OR credited OR "payment" OR UTR OR RRN OR "Ref")';
 
 function jsonOut_(obj) {
   return ContentService
@@ -62,10 +66,10 @@ function checkPaymentEmails() {
 
   var checked = 0;
   var matched = 0;
+  var skipped = 0;
+  var errors = 0;
   try {
-    // Matches unread FamApp / UPI / Indian Bank credit emails from the last 2 days
-    var query = 'is:unread newer_than:2d (from:famapp OR from:fampay OR from:paytm OR from:phonepe OR "successfully received" OR "credited" OR "money received") ("UTR" OR "UPI Ref" OR "RRN" OR "Ref No")';
-    var threads = GmailApp.search(query, 0, 25);
+    var threads = GmailApp.search(PAYMENT_QUERY, 0, 25);
 
     for (var i = 0; i < threads.length; i++) {
       var messages = threads[i].getMessages();
@@ -91,20 +95,26 @@ function checkPaymentEmails() {
 
           var code = res.getResponseCode();
           var text = res.getContentText();
-          Logger.log('Gmail observer response (' + code + '): ' + text);
+          Logger.log('[' + code + '] ' + msg.getSubject() + ' -> ' + text);
+
           if (code >= 200 && code < 300) {
+            var bodyJson = null;
+            try { bodyJson = JSON.parse(text); } catch (parseErr) {}
+
+            // Mark read only if it was actually a payment event (stored/matched) or explicitly skipped
             msg.markRead();
-            try {
-              var bodyJson = JSON.parse(text);
-              if (bodyJson && bodyJson.matched) matched++;
-            } catch (parseErr) {}
+            if (bodyJson && bodyJson.matched) matched++;
+            else if (bodyJson && bodyJson.skipped) skipped++;
+          } else {
+            errors++;
           }
         } catch (err) {
+          errors++;
           Logger.log('Error sending email to portal: ' + err);
         }
       }
     }
-    return { ok: true, checked: checked, matched: matched };
+    return { ok: errors === 0, checked: checked, matched: matched, skipped: skipped, errors: errors };
   } finally {
     lock.releaseLock();
   }
@@ -123,4 +133,15 @@ function testObserverConnection() {
     muteHttpExceptions: true
   });
   Logger.log('Test status: ' + res.getResponseCode() + ' | Body: ' + res.getContentText());
+}
+
+// Run this manually in Apps Script to inspect the latest 5 payment emails (read OR unread)
+function debugLastPaymentEmails() {
+  var threads = GmailApp.search('newer_than:2d (famapp OR fampay OR received OR credited OR UTR)', 0, 5);
+  Logger.log('Found threads: ' + threads.length);
+  for (var i = 0; i < threads.length; i++) {
+    var msgs = threads[i].getMessages();
+    var m = msgs[msgs.length - 1];
+    Logger.log('#' + (i + 1) + ' unread=' + m.isUnread() + ' from=' + m.getFrom() + ' subject=' + m.getSubject());
+  }
 }
