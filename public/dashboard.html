@@ -775,7 +775,8 @@
       <div class="modal-body" style="padding:1.35rem 1.5rem;">
         <div class="kp-step-pill">Step 1: Pay via QR or UPI App</div>
         <div style="font-size:0.84rem;color:var(--text-secondary);">Paying to <strong id="upiModalMerchantName" style="color:var(--text-main);">Pratik Karthiya</strong> (<code id="upiModalVpa">karthiya1@fam</code>)</div>
-        <div style="font-size:2.2rem;font-weight:800;color:var(--accent-blue);margin:0.35rem 0 0.85rem;" id="modalFeeAmount">₹250.00</div>
+        <div style="font-size:2.2rem;font-weight:800;color:var(--accent-blue);margin:0.35rem 0 0.45rem;" id="modalFeeAmount">₹250.00</div>
+        <div id="appAutoVerifyHint" style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.32rem 0.8rem;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:0.78rem;font-weight:700;margin-bottom:0.75rem;">⏳ Generating unique auto-verify QR…</div>
 
         <div style="display:flex;justify-content:center;margin-bottom:1rem;">
           <div id="qrcode" style="background:#ffffff;padding:12px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.12);display:inline-block;min-width:180px;min-height:180px;"></div>
@@ -879,6 +880,8 @@
           <span style="font-weight:700;font-size:1.1rem;color:var(--text-main);">₹</span>
           <input type="number" id="customTopupInput" value="500" min="10" step="10" oninput="onCustomAmountChange()" style="flex:1;padding:0.55rem 0.8rem;border-radius:8px;border:1px solid var(--glass-border);font-size:1.15rem;font-weight:700;color:var(--accent-blue);">
         </div>
+
+        <div id="walletAutoVerifyHint" style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.32rem 0.8rem;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:0.78rem;font-weight:700;margin-bottom:0.7rem;">⏳ Generating unique auto-verify QR…</div>
 
         <div style="display:flex;justify-content:center;margin-bottom:0.85rem;">
           <div id="walletQrcode" style="background:#ffffff;padding:12px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.12);display:inline-block;min-width:180px;min-height:180px;"></div>
@@ -1103,39 +1106,70 @@
       if (modal) modal.classList.remove('active');
     }
 
+    let activeQrIntentId = null;
+    let activeQrPurpose = null;
+    let walletQrDebounceTimer = null;
+
     function startAutoPaymentDetection() {
       stopAutoPaymentDetection();
       paymentCheckStartTime = Date.now() - 3000;
       paymentCheckTimer = setInterval(async () => {
         try {
-          const res = await fetch(`/api/user/check-payment?since=${paymentCheckStartTime}`);
+          const qs = `since=${paymentCheckStartTime}` + (activeQrIntentId ? `&intentId=${encodeURIComponent(activeQrIntentId)}` : '');
+          const res = await fetch(`/api/user/check-payment?${qs}`);
           if (!res.ok) return;
           const data = await res.json().catch(() => ({}));
           if (data && data.verified) {
+            const wasAppQr = (activeQrPurpose === 'application' || data.type === 'application_wallet') && !!pendingFormData;
             stopAutoPaymentDetection();
+            activeQrIntentId = null;
+            activeQrPurpose = null;
             closeYoupiModal();
             closeAddMoneyModal();
 
-            if (data.walletBalance !== undefined) {
-              userWalletBalance = Number(data.walletBalance);
+            const nextBal = data.walletBalance !== undefined ? Number(data.walletBalance) : (data.newBalance !== undefined ? Number(data.newBalance) : undefined);
+            if (nextBal !== undefined) {
+              userWalletBalance = nextBal;
               updateWalletUI();
               loadWalletData();
             }
+
+            // If this QR payment was for a pending application and wallet now covers it, auto-submit immediately!
+            if (wasAppQr && userWalletBalance >= singleFee) {
+              try {
+                const subRes = await fetch('/api/user/applications', { method: 'POST', body: pendingFormData });
+                const subData = await subRes.json().catch(() => ({}));
+                if (subRes.ok && subData.success) {
+                  pendingFormData = null;
+                  document.getElementById('submitForm').reset();
+                  const pb = document.getElementById('photoPreviewBox');
+                  if (pb) pb.style.display = 'none';
+                  if (subData.walletBalance !== undefined) {
+                    userWalletBalance = Number(subData.walletBalance);
+                    updateWalletUI();
+                    loadWalletData();
+                  }
+                }
+              } catch (e) {}
+            }
+
             loadBatchStatus();
             loadApplications();
 
             showPaymentSuccessCelebration({
-              amount: data.amount || 250.00,
-              utr: data.utr || data.referenceId || 'BANK-RECONCILED',
-              title: data.type === 'wallet' ? 'Money Added to Wallet!' : 'Payment Verified!',
-              tag: '⚡ AUTO-VERIFIED VIA OBSERVER',
-              message: data.type === 'wallet'
-                ? `₹${Number(data.amount).toFixed(2)} has been credited to your prepaid wallet via live UPI reconciliation.`
-                : 'Your application payment has been marked as PAID immediately.'
+              amount: Number(data.amount || 250.00),
+              utr: data.utr || data.referenceId || 'AUTO-VERIFIED',
+              title: wasAppQr ? 'Paid & Application Submitted!' : (data.type === 'wallet' ? 'Money Added to Wallet!' : 'Payment Verified!'),
+              tag: '⚡ AUTO-VERIFIED (NO UTR NEEDED)',
+              message: wasAppQr
+                ? `₹${Number(data.amount).toFixed(2)} was verified automatically and your application has been submitted.`
+                : (data.type === 'wallet'
+                    ? `₹${Number(data.amount).toFixed(2)} has been credited to your prepaid wallet automatically.`
+                    : 'Your application payment has been marked as PAID automatically.')
             });
           }
         } catch (e) {}
-      }, 6000);
+      }, 3500);
     }
 
     function stopAutoPaymentDetection() {
@@ -1966,10 +2000,33 @@
       }
     });
 
-    function openBatchPaymentModal(appNumber, total, isOneTime = false) {
+    function renderQrInto(containerId, upiUri) {
+      const qrContainer = document.getElementById(containerId);
+      if (!qrContainer) return;
+      qrContainer.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrContainer, {
+          text: upiUri,
+          width: 180,
+          height: 180,
+          colorDark: "#000000",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}" alt="UPI QR" style="width:180px;height:180px;border-radius:10px;">`;
+      }
+    }
+
+    async function openBatchPaymentModal(appNumber, total, isOneTime = false) {
       document.getElementById('modalFeeAmount').textContent = `₹${total.toFixed(2)}`;
       document.getElementById('manualUtrInput').value = '';
       document.getElementById('paymentScreenshotInput').value = '';
+      activeQrIntentId = null;
+      activeQrPurpose = 'application';
+
+      const hintEl = document.getElementById('appAutoVerifyHint');
+      if (hintEl) hintEl.textContent = '⏳ Generating unique auto-verify QR…';
 
       const titleEl = document.querySelector('#youpiModalOverlay h3');
       if (titleEl) {
@@ -1983,24 +2040,30 @@
       document.getElementById('youpiModalOverlay').classList.add('active');
 
       const upiNote = isOneTime ? `App-${appNumber}` : 'Batch5-Apps';
-      const upiUri = `upi://pay?pa=${encodeURIComponent(MERCHANT_VPA)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(upiNote)}`;
+      let finalAmount = total;
+      let upiUri = `upi://pay?pa=${encodeURIComponent(MERCHANT_VPA)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(upiNote)}`;
 
-      const qrContainer = document.getElementById('qrcode');
-      qrContainer.innerHTML = '';
-
-      if (typeof QRCode !== 'undefined') {
-        new QRCode(qrContainer, {
-          text: upiUri,
-          width: 180,
-          height: 180,
-          colorDark: "#000000",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
+      try {
+        const res = await fetch('/api/user/create-qr-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ purpose: 'application', baseAmount: total, note: upiNote })
         });
-      } else {
-        qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}" alt="UPI QR" style="width:180px;height:180px;border-radius:10px;">`;
+        const intent = await res.json().catch(() => ({}));
+        if (res.ok && intent.success && intent.intentId) {
+          activeQrIntentId = intent.intentId;
+          finalAmount = Number(intent.payableAmount);
+          upiUri = intent.upiUri;
+          document.getElementById('modalFeeAmount').textContent = `₹${finalAmount.toFixed(2)}`;
+          if (hintEl) hintEl.textContent = `⚡ Pay exact ₹${finalAmount.toFixed(2)} — Auto-verifies in seconds (no UTR needed)`;
+        } else if (hintEl) {
+          hintEl.textContent = 'Scan & pay, then enter UTR below';
+        }
+      } catch (e) {
+        if (hintEl) hintEl.textContent = 'Scan & pay, then enter UTR below';
       }
 
+      renderQrInto('qrcode', upiUri);
       document.getElementById('upiIntentLink').href = upiUri;
       startAutoPaymentDetection();
     }
@@ -2436,18 +2499,23 @@
     }
 
     function openAddMoneyModal(presetAmt = 500) {
-      setTopupAmount(presetAmt);
+      activeQrIntentId = null;
+      activeQrPurpose = 'wallet';
       document.getElementById('walletUtrInput').value = '';
       document.getElementById('walletReceiptInput').value = '';
       document.getElementById('walletTopupError').style.display = 'none';
       document.getElementById('confirmTopupBtn').disabled = false;
       document.getElementById('confirmTopupBtn').textContent = '✅ Verify & Add Money to Wallet';
       document.getElementById('walletModalOverlay').classList.add('active');
+      setTopupAmount(presetAmt);
       startAutoPaymentDetection();
     }
 
     function closeAddMoneyModal() {
       stopAutoPaymentDetection();
+      if (walletQrDebounceTimer) { clearTimeout(walletQrDebounceTimer); walletQrDebounceTimer = null; }
+      activeQrIntentId = null;
+      activeQrPurpose = null;
       document.getElementById('walletModalOverlay').classList.remove('active');
     }
 
@@ -2473,29 +2541,38 @@
       const val = parseFloat(document.getElementById('customTopupInput').value) || 0;
       if (val >= 10) {
         currentTopupAmount = val;
-        renderWalletQr(val);
+        if (walletQrDebounceTimer) clearTimeout(walletQrDebounceTimer);
+        walletQrDebounceTimer = setTimeout(() => renderWalletQr(val), 450);
       }
     }
 
-    function renderWalletQr(amt) {
-      const upiUri = `upi://pay?pa=${encodeURIComponent(MERCHANT_VPA)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${amt.toFixed(2)}&cu=INR&tn=WalletTopup`;
-      const qrContainer = document.getElementById('walletQrcode');
-      if (!qrContainer) return;
-      qrContainer.innerHTML = '';
+    async function renderWalletQr(amt) {
+      const hintEl = document.getElementById('walletAutoVerifyHint');
+      if (hintEl) hintEl.textContent = '⏳ Generating unique auto-verify QR…';
 
-      if (typeof QRCode !== 'undefined') {
-        new QRCode(qrContainer, {
-          text: upiUri,
-          width: 180,
-          height: 180,
-          colorDark: "#000000",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
+      let upiUri = `upi://pay?pa=${encodeURIComponent(MERCHANT_VPA)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${amt.toFixed(2)}&cu=INR&tn=WalletTopup`;
+      try {
+        const res = await fetch('/api/user/create-qr-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ purpose: 'wallet', baseAmount: amt, note: 'WalletTopup' })
         });
-      } else {
-        qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}" alt="UPI QR" style="width:180px;height:180px;border-radius:10px;">`;
+        const intent = await res.json().catch(() => ({}));
+        if (res.ok && intent.success && intent.intentId) {
+          activeQrIntentId = intent.intentId;
+          activeQrPurpose = 'wallet';
+          const exactAmt = Number(intent.payableAmount);
+          currentTopupAmount = exactAmt;
+          upiUri = intent.upiUri;
+          if (hintEl) hintEl.textContent = `⚡ Pay exact ₹${exactAmt.toFixed(2)} — Auto-verifies in seconds (no UTR needed)`;
+        } else if (hintEl) {
+          hintEl.textContent = 'Scan & pay, then enter UTR below';
+        }
+      } catch (e) {
+        if (hintEl) hintEl.textContent = 'Scan & pay, then enter UTR below';
       }
 
+      renderQrInto('walletQrcode', upiUri);
       const intentLink = document.getElementById('walletUpiIntentLink');
       if (intentLink) intentLink.href = upiUri;
     }
