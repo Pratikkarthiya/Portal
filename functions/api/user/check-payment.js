@@ -8,40 +8,54 @@ async function triggerInstantGmailSync(env) {
       const row = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'gmail_sync_url'").first();
       syncUrl = row && row.value ? String(row.value).trim() : '';
     }
-    if (!syncUrl) return;
+    if (!syncUrl) return { ok: false, skipped: true, reason: 'No Gmail Instant URL configured' };
+    let parsed;
     try {
-      const parsed = new URL(syncUrl);
+      parsed = new URL(syncUrl);
       if (parsed.protocol !== 'https:' || (!parsed.hostname.endsWith('script.google.com') && !parsed.hostname.endsWith('script.googleusercontent.com'))) {
-        return;
+        return { ok: false, reason: 'Invalid Apps Script URL' };
       }
-    } catch { return; }
+    } catch { return { ok: false, reason: 'Invalid Apps Script URL' }; }
 
     // 5-second global cooldown prevents hammering Apps Script
     const lastRow = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'gmail_last_ping_ms'").first();
     const lastMs = lastRow && lastRow.value ? parseInt(lastRow.value, 10) : 0;
     const nowMs = Date.now();
-    if (lastMs && nowMs - lastMs < 5000) return;
+    if (lastMs && nowMs - lastMs < 5000) return { ok: true, throttled: true };
 
     await env.DB.prepare(
       'INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, datetime("now")) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
     ).bind('gmail_last_ping_ms', String(nowMs)).run();
 
     const secrets = await getAllowedObserverSecrets(env);
-    if (secrets.length === 0) return;
+    if (secrets.length === 0) return { ok: false, reason: 'No observer secret configured' };
 
+    // Use GET with ?key= so Google Apps Script's 302 redirect to script.googleusercontent.com always succeeds cleanly
+    parsed.searchParams.set('key', secrets[0]);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
+    const timer = setTimeout(() => controller.abort(), 12000);
     try {
-      await fetch(syncUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ secret: secrets[0] }),
+      const resp = await fetch(parsed.toString(), {
+        method: 'GET',
+        redirect: 'follow',
         signal: controller.signal
       });
+      const text = await resp.text().catch(() => '');
+      let json = null;
+      try { json = JSON.parse(text); } catch (e) {}
+      return {
+        ok: resp.ok && (!json || json.ok !== false),
+        status: resp.status,
+        checked: json && json.checked !== undefined ? json.checked : undefined,
+        matched: json && json.matched !== undefined ? json.matched : undefined,
+        error: json && json.error ? String(json.error) : (!resp.ok ? `HTTP ${resp.status}` : undefined)
+      };
     } finally {
       clearTimeout(timer);
     }
-  } catch (e) {}
+  } catch (e) {
+    return { ok: false, error: e && e.name === 'AbortError' ? 'Gmail sync timed out' : String(e && e.message || e) };
+  }
 }
 
 export async function onRequestGet({ request, env }) {
