@@ -1,4 +1,4 @@
-// Google Apps Script — KP Cyber FamApp / Bank Gmail Payment Observer
+// Google Apps Script — KP Cyber FamApp / Axis / Indian Bank Gmail Payment Observer
 // Supports BOTH:
 //   (A) 1-minute automatic backup trigger (checkPaymentEmails)
 //   (B) On-demand instant Web App ping from "I Have Paid — Check Now" (~1-2s!)
@@ -13,14 +13,41 @@
 //    Click Deploy -> Manage deployments -> Edit (or New deployment) -> Web app
 //    Execute as: Me | Who has access: Anyone -> Deploy -> copy the Web app URL
 //    Paste that URL in Admin Console -> Payments & UTRs -> Gmail Observer -> Set Instant URL.
-// 5. Run testObserverConnection() or debugLastPaymentEmails() once to verify HTTP 200.
 
-// Tip: If kpcyber.in returns 301/403 in Apps Script logs, use 'https://portal-2a3.pages.dev/api/v1/observers/gmail'
 const PORTAL_GMAIL_WEBHOOK = 'https://portal-2a3.pages.dev/api/v1/observers/gmail';
 const OBSERVER_SECRET = 'PASTE_YOUR_OBSERVER_SECRET_HERE';
 
-// Broad query: catches FamApp, FamPay, Paytm, PhonePe, GPay, bank credit alerts, and any UTR/RRN/UPI ref email
-const PAYMENT_QUERY = 'is:unread newer_than:2d (famapp OR fampay OR paytm OR phonepe OR gpay OR upi OR received OR credited OR "payment" OR UTR OR RRN OR "Ref")';
+// Exclude Google Security Alerts so they never get touched or marked read
+const PAYMENT_QUERY = 'is:unread newer_than:2d -subject:"Security alert" -from:accounts.google.com (from:axis OR from:famapp OR from:fampay OR from:paytm OR from:phonepe OR from:gpay OR "credited" OR "received" OR "UPI/P2A" OR "UPI/P2M" OR "UTR" OR "RRN")';
+
+function htmlToPlain_(html) {
+  return String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|td|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#(\d+);/g, function(_, n) { return String.fromCharCode(Number(n)); })
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+function getEmailText_(msg) {
+  var plain = '';
+  try { plain = String(msg.getPlainBody() || '').trim(); } catch (e) {}
+  // Fallback to stripped HTML body if plain text is missing or lacks a 12-digit UTR/UPI ref
+  if (!plain || !/\b\d{12}\b/.test(plain)) {
+    try {
+      var htmlText = htmlToPlain_(msg.getBody());
+      if (htmlText && (/\b\d{12}\b/.test(htmlText) || !plain)) {
+        return htmlText;
+      }
+    } catch (e) {}
+  }
+  return plain;
+}
 
 function jsonOut_(obj) {
   return ContentService
@@ -81,7 +108,7 @@ function checkPaymentEmails() {
         var payload = {
           from: msg.getFrom(),
           subject: msg.getSubject(),
-          body: msg.getPlainBody()
+          body: getEmailText_(msg)
         };
 
         try {
@@ -101,7 +128,6 @@ function checkPaymentEmails() {
             var bodyJson = null;
             try { bodyJson = JSON.parse(text); } catch (parseErr) {}
 
-            // Mark read only if it was actually a payment event (stored/matched) or explicitly skipped
             msg.markRead();
             if (bodyJson && bodyJson.matched) matched++;
             else if (bodyJson && bodyJson.skipped) skipped++;
@@ -135,9 +161,8 @@ function testObserverConnection() {
   Logger.log('Test status: ' + res.getResponseCode() + ' | Body: ' + res.getContentText());
 }
 
-// Run this manually in Apps Script to inspect the latest 5 payment emails (read OR unread)
 function debugLastPaymentEmails() {
-  var threads = GmailApp.search('newer_than:2d (famapp OR fampay OR received OR credited OR UTR)', 0, 5);
+  var threads = GmailApp.search('newer_than:2d -subject:"Security alert" (axis OR famapp OR fampay OR credited OR received OR UPI)', 0, 5);
   Logger.log('Found threads: ' + threads.length);
   for (var i = 0; i < threads.length; i++) {
     var msgs = threads[i].getMessages();
