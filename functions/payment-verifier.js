@@ -8,11 +8,15 @@ export async function ensureBankEventsTable(env) {
       amount REAL NOT NULL,
       sender_vpa TEXT DEFAULT '',
       raw_text TEXT DEFAULT '',
+      source TEXT DEFAULT '',
       used_by_user_id INTEGER,
       used_for TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
+  try {
+    await env.DB.prepare("ALTER TABLE bank_events ADD COLUMN source TEXT DEFAULT ''").run();
+  } catch (e) {}
 }
 
 export async function ensurePaymentIntentsTable(env) {
@@ -230,13 +234,14 @@ export async function reconcileBankEvent(env, { utr, amount, senderVpa = '', raw
 
   // Insert bank event without overwriting an already-used event
   await env.DB.prepare(`
-    INSERT INTO bank_events (utr, amount, sender_vpa, raw_text, created_at)
-    VALUES (?, ?, ?, ?, datetime("now"))
+    INSERT INTO bank_events (utr, amount, sender_vpa, raw_text, source, created_at)
+    VALUES (?, ?, ?, ?, ?, datetime("now"))
     ON CONFLICT(utr) DO UPDATE SET
       amount = CASE WHEN bank_events.used_by_user_id IS NULL THEN excluded.amount ELSE bank_events.amount END,
       sender_vpa = CASE WHEN bank_events.used_by_user_id IS NULL AND excluded.sender_vpa != '' THEN excluded.sender_vpa ELSE bank_events.sender_vpa END,
-      raw_text = CASE WHEN bank_events.used_by_user_id IS NULL THEN excluded.raw_text ELSE bank_events.raw_text END
-  `).bind(cleanUtr, receivedAmt, String(senderVpa || '').slice(0, 120), String(rawText || '').slice(0, 2000)).run();
+      raw_text = CASE WHEN bank_events.used_by_user_id IS NULL THEN excluded.raw_text ELSE bank_events.raw_text END,
+      source = CASE WHEN bank_events.used_by_user_id IS NULL THEN excluded.source ELSE bank_events.source END
+  `).bind(cleanUtr, receivedAmt, String(senderVpa || '').slice(0, 120), String(rawText || '').slice(0, 2000), String(source || 'observer').slice(0, 24)).run();
 
   const bankEvent = await env.DB.prepare(
     'SELECT id, amount, used_by_user_id, used_for FROM bank_events WHERE utr = ?'

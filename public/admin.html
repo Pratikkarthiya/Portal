@@ -315,6 +315,31 @@
         </div>
       </div>
 
+      <!-- Dual Observer Status Strip (Gmail + SMS + Android) -->
+      <div id="observerStatusStrip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;margin-bottom:1rem;">
+        <div class="stat-card" style="padding:0.85rem 1rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.86rem;">📧 Gmail Observer</strong>
+            <span class="badge badge-pending" id="obsGmailBadge">Checking…</span>
+          </div>
+          <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:0.35rem;" id="obsGmailMeta">Backup (1-min trigger) • /api/v1/observers/gmail</div>
+        </div>
+        <div class="stat-card" style="padding:0.85rem 1rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.86rem;">📩 SMS Observer</strong>
+            <span class="badge badge-pending" id="obsSmsBadge">Checking…</span>
+          </div>
+          <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:0.35rem;" id="obsSmsMeta">Real-time • /api/v1/observers/sms</div>
+        </div>
+        <div class="stat-card" style="padding:0.85rem 1rem;cursor:pointer;" onclick="openAndroidPairModal()" title="Click to pair Android phone">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.86rem;">📱 Android Push</strong>
+            <span class="badge badge-pending" id="obsAndroidBadge">Checking…</span>
+          </div>
+          <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:0.35rem;" id="obsAndroidMeta">2–3s live • Click to pair phone</div>
+        </div>
+      </div>
+
       <!-- Payment Summary KPI Strip -->
       <div class="stats-grid" style="margin-bottom:1.25rem;">
         <div class="stat-card" onclick="setAdminPayFilter('upi_app')" style="cursor:pointer;" title="Direct App UPI + Wallet UPI Top-ups">
@@ -1150,6 +1175,7 @@
       if (sectionId === 'payments') {
         loadWalletTransactions();
         loadBankEvents();
+        loadObserverStatus();
       }
       if (sectionId === 'llpdf') {
         loadAdminLlPdfRequests();
@@ -2272,6 +2298,44 @@
       } catch (e) {
         console.error('Failed to load wallet transactions:', e);
       }
+    }
+
+    async function loadObserverStatus() {
+      try {
+        const res = await fetch('/api/admin/observers-status');
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        if (!data.success || !data.observers) return;
+
+        const fmtLast = (ts) => {
+          if (!ts) return 'No events yet';
+          const d = new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z');
+          return isNaN(d.getTime()) ? ts : 'Last: ' + d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' });
+        };
+
+        const apply = (key, badgeId, metaId, hint) => {
+          const st = data.observers[key] || { count: 0, lastAt: null };
+          const b = document.getElementById(badgeId);
+          const m = document.getElementById(metaId);
+          if (b) {
+            if (!data.secretConfigured) {
+              b.className = 'badge badge-rejected';
+              b.textContent = 'No Secret';
+            } else if (st.count > 0) {
+              b.className = 'badge badge-approved';
+              b.textContent = `${st.count} events`;
+            } else {
+              b.className = 'badge badge-pending';
+              b.textContent = 'Waiting';
+            }
+          }
+          if (m) m.textContent = `${hint} • ${fmtLast(st.lastAt)}`;
+        };
+
+        apply('gmail', 'obsGmailBadge', 'obsGmailMeta', '1-min backup');
+        apply('sms', 'obsSmsBadge', 'obsSmsMeta', 'SMS webhook');
+        apply('android', 'obsAndroidBadge', 'obsAndroidMeta', 'Click to pair');
+      } catch (e) {}
     }
 
     async function loadBankEvents() {
