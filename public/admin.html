@@ -2319,13 +2319,14 @@
         const res = await fetch('/api/admin/settings/gmail-sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: nextUrl.trim() })
+          body: JSON.stringify({ url: nextUrl.trim(), test: Boolean(nextUrl.trim()) })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
           alert(data.error || 'Failed to save URL');
         } else {
           alert(data.message || 'Saved!');
+          loadObserverStatus();
         }
       } catch (e) {
         alert('Error: ' + e.message);
