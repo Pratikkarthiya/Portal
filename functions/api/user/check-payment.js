@@ -8,8 +8,9 @@ export async function onRequestGet({ request, env }) {
 
   const url = new URL(request.url);
   const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
-  // Default to checking last 2 minutes if since is not provided or invalid
-  const lookbackSeconds = sinceMs > 0 ? Math.max(1, Math.floor((Date.now() - sinceMs) / 1000)) : 120;
+  // Default to checking last 2 minutes if since is not provided or invalid; clamp to 24h max
+  const rawLookback = sinceMs > 0 ? Math.floor((Date.now() - sinceMs) / 1000) : 120;
+  const lookbackSeconds = Math.min(86400, Math.max(1, rawLookback));
 
   // 1. Check for recently paid applications
   const recentApp = await env.DB.prepare(`
