@@ -69,6 +69,7 @@ app.get('/applications', (req, res) => res.sendFile(path.join(__dirname, 'public
 app.get('/ll-pdf', (req, res) => res.sendFile(path.join(__dirname, 'public', 'll-pdf.html')));
 app.get('/rc-pdf', (req, res) => res.sendFile(path.join(__dirname, 'public', 'rc-pdf.html')));
 app.get('/dl-pdf', (req, res) => res.sendFile(path.join(__dirname, 'public', 'dl-pdf.html')));
+app.get('/voter-pdf', (req, res) => res.sendFile(path.join(__dirname, 'public', 'voter-pdf.html')));
 app.get('/voter-link', (req, res) => res.sendFile(path.join(__dirname, 'public', 'voter-link.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/admin-docs', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-docs.html')));
