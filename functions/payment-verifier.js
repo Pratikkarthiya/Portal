@@ -139,31 +139,105 @@ export async function getAllowedObserverSecrets(env) {
   return secrets;
 }
 
-export async function verifyObserverKey(request, env) {
+export async function recordObserverDebug(env, source, info = {}) {
+  try {
+    if (!env?.DB) return;
+    const key = `obs_debug_${String(source || 'unknown').toLowerCase().replace(/[^a-z0-9_]/g, '')}`;
+    const safe = {
+      at: new Date().toISOString(),
+      status: Number(info.status || 0),
+      reason: String(info.reason || '').slice(0, 140),
+      headers: Array.isArray(info.headers) ? info.headers.slice(0, 20) : []
+    };
+    await env.DB.prepare(
+      'INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, datetime("now")) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+    ).bind(key, JSON.stringify(safe)).run();
+  } catch (e) {}
+}
+
+export function getSafeHeaderNames(request) {
+  try {
+    const names = [];
+    for (const [k] of request.headers.entries()) {
+      const lk = String(k).toLowerCase();
+      if (lk.startsWith('x-') || lk === 'authorization' || lk === 'content-type') {
+        names.push(lk);
+      }
+    }
+    return names;
+  } catch (e) {
+    return [];
+  }
+}
+
+async function verifyHmacHex(rawBody, signatureHeader, secret) {
+  try {
+    const sigClean = String(signatureHeader || '').trim().replace(/^sha256=/i, '').toLowerCase();
+    if (!sigClean || !/^[0-9a-f]{64}$/.test(sigClean)) return false;
+    const enc = new TextEncoder();
+    const cryptoKey = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const mac = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(rawBody));
+    const hex = Array.from(new Uint8Array(mac)).map(b => b.toString(16).padStart(2, '0')).join('');
+    return hex === sigClean;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function verifyObserverKey(request, env, parsedBody = null, rawBody = '') {
+  const allowed = await getAllowedObserverSecrets(env);
+  if (allowed.length === 0) return false;
+
   let queryKey = '';
   try {
     const u = new URL(request.url);
-    queryKey = u.searchParams.get('key') || u.searchParams.get('token') || '';
+    queryKey = u.searchParams.get('key') || u.searchParams.get('token') || u.searchParams.get('secret') || '';
   } catch (e) {}
+
+  const bodyKey = parsedBody && typeof parsedBody === 'object'
+    ? (parsedBody.key || parsedBody.token || parsedBody.secret || parsedBody.signingKey || parsedBody.enrollmentToken || '')
+    : '';
 
   const provided = String(
     request.headers.get('X-Observer-Key') ||
     request.headers.get('X-Worker-Key') ||
+    request.headers.get('X-Api-Key') ||
     request.headers.get('X-Enrollment-Token') ||
     request.headers.get('X-Signing-Key') ||
     request.headers.get('X-Device-Key') ||
     request.headers.get('X-Youpi-Key') ||
     (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '') ||
     queryKey ||
+    bodyKey ||
     ''
   ).trim();
 
-  if (!provided) return false;
+  if (provided && allowed.some(secret => secret === provided)) {
+    return true;
+  }
 
-  const allowed = await getAllowedObserverSecrets(env);
-  if (allowed.length === 0) return false;
+  // Fallback: verify HMAC-SHA256 signature headers used by some Android gateway APKs
+  const sigHeader =
+    request.headers.get('X-Signature') ||
+    request.headers.get('X-Youpi-Signature') ||
+    request.headers.get('X-Payload-Signature') ||
+    request.headers.get('X-Hub-Signature-256') ||
+    '';
+  if (sigHeader && rawBody) {
+    for (const secret of allowed) {
+      if (await verifyHmacHex(rawBody, sigHeader, secret)) {
+        return true;
+      }
+    }
+  }
 
-  return allowed.some(secret => secret === provided);
+  return false;
 }
 
 export function isDebitAlert(text) {
