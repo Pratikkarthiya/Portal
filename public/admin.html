@@ -323,6 +323,7 @@
             <span class="badge badge-pending" id="obsGmailBadge">Checking…</span>
           </div>
           <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:0.35rem;" id="obsGmailMeta">Backup (1-min trigger) • /api/v1/observers/gmail</div>
+          <button type="button" class="view-btn" onclick="configureGmailSyncUrl()" style="margin-top:0.45rem;font-size:0.72rem;padding:0.2rem 0.55rem;">⚡ Set Instant URL</button>
         </div>
         <div class="stat-card" style="padding:0.85rem 1rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2297,6 +2298,37 @@
         }
       } catch (e) {
         console.error('Failed to load wallet transactions:', e);
+      }
+    }
+
+    async function configureGmailSyncUrl() {
+      let currentUrl = '';
+      try {
+        const gRes = await fetch('/api/admin/settings/gmail-sync');
+        const gData = await gRes.json().catch(() => ({}));
+        if (gRes.ok && gData.success) currentUrl = gData.url || '';
+      } catch (e) {}
+
+      const nextUrl = prompt(
+        'Paste your Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec)\n\nWhen a user taps "I Have Paid — Check Now", the portal will ping Gmail instantly (~1-2s).\n\nLeave blank to disable:',
+        currentUrl
+      );
+      if (nextUrl === null) return;
+
+      try {
+        const res = await fetch('/api/admin/settings/gmail-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: nextUrl.trim() })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          alert(data.error || 'Failed to save URL');
+        } else {
+          alert(data.message || 'Saved!');
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
       }
     }
 

@@ -1117,11 +1117,13 @@
     let walletQrDebounceTimer = null;
     let paymentCheckInFlight = false;
 
-    async function runPaymentCheckOnce() {
-      if (paymentCheckInFlight || !paymentCheckTimer) return false;
+    async function runPaymentCheckOnce(forceGmail = false) {
+      if (paymentCheckInFlight || (!paymentCheckTimer && !forceGmail)) return false;
       paymentCheckInFlight = true;
       try {
-        const qs = `since=${paymentCheckStartTime}` + (activeQrIntentId ? `&intentId=${encodeURIComponent(activeQrIntentId)}` : '');
+        const qs = `since=${paymentCheckStartTime}` +
+          (activeQrIntentId ? `&intentId=${encodeURIComponent(activeQrIntentId)}` : '') +
+          (forceGmail ? '&forceGmail=1' : '');
         const res = await fetch(`/api/user/check-payment?${qs}`);
         if (!res.ok) return false;
         const data = await res.json().catch(() => ({}));
@@ -1184,8 +1186,8 @@
 
     async function checkPaymentNow(btn) {
       const orig = btn ? btn.textContent : '';
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ Checking bank…'; }
-      const ok = await runPaymentCheckOnce();
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Checking Gmail & bank…'; }
+      const ok = await runPaymentCheckOnce(true);
       if (!ok && btn) {
         btn.textContent = 'Waiting for bank alert… (Retry)';
         setTimeout(() => {

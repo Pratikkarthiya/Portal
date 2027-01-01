@@ -1,5 +1,48 @@
 import { getSession, jsonResponse } from '../../utils.js';
-import { ensureBankEventsTable, ensurePaymentIntentsTable, fulfillPaymentIntent } from '../../payment-verifier.js';
+import { ensureBankEventsTable, ensurePaymentIntentsTable, fulfillPaymentIntent, getAllowedObserverSecrets } from '../../payment-verifier.js';
+
+async function triggerInstantGmailSync(env) {
+  try {
+    let syncUrl = String(env?.GMAIL_SYNC_WEBHOOK_URL || '').trim();
+    if (!syncUrl && env?.DB) {
+      const row = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'gmail_sync_url'").first();
+      syncUrl = row && row.value ? String(row.value).trim() : '';
+    }
+    if (!syncUrl) return;
+    try {
+      const parsed = new URL(syncUrl);
+      if (parsed.protocol !== 'https:' || (!parsed.hostname.endsWith('script.google.com') && !parsed.hostname.endsWith('script.googleusercontent.com'))) {
+        return;
+      }
+    } catch { return; }
+
+    // 5-second global cooldown prevents hammering Apps Script
+    const lastRow = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'gmail_last_ping_ms'").first();
+    const lastMs = lastRow && lastRow.value ? parseInt(lastRow.value, 10) : 0;
+    const nowMs = Date.now();
+    if (lastMs && nowMs - lastMs < 5000) return;
+
+    await env.DB.prepare(
+      'INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, datetime("now")) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+    ).bind('gmail_last_ping_ms', String(nowMs)).run();
+
+    const secrets = await getAllowedObserverSecrets(env);
+    if (secrets.length === 0) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      await fetch(syncUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ secret: secrets[0] }),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (e) {}
+}
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
@@ -9,9 +52,14 @@ export async function onRequestGet({ request, env }) {
 
   const url = new URL(request.url);
   const intentId = parseInt(url.searchParams.get('intentId') || '0', 10);
+  const forceGmail = url.searchParams.get('forceGmail') === '1';
   const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
   const rawLookback = sinceMs > 0 ? Math.floor((Date.now() - sinceMs) / 1000) : 120;
   const lookbackSeconds = Math.min(86400, Math.max(1, rawLookback));
+
+  if (forceGmail) {
+    await triggerInstantGmailSync(env);
+  }
 
   // 0. Check specific Dynamic QR Payment Intent (zero-UTR auto-verify)
   if (intentId > 0) {
