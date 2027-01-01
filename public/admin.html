@@ -2362,7 +2362,11 @@
               b.textContent = 'Waiting';
             }
           }
-          if (m) m.textContent = `${hint} • ${fmtLast(st.lastAt)}`;
+          if (m) {
+            const dbg = st.lastDebug;
+            const dbgTxt = dbg ? ` • Last hit: [${dbg.status}] ${dbg.reason}` : '';
+            m.textContent = `${hint} • ${fmtLast(st.lastAt)}${dbgTxt}`;
+          }
         };
 
         apply('gmail', 'obsGmailBadge', 'obsGmailMeta', '1-min backup');
