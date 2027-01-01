@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Console — Portal Flow</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
   <div class="mesh-bg-overlay"></div>
@@ -961,23 +962,45 @@
       document.getElementById('adminWalletModalOverlay').classList.remove('active');
     }
 
-    function openAndroidPairModal() {
+    async function openAndroidPairModal() {
       const modal = document.getElementById('androidPairModalOverlay');
       if (modal) modal.classList.add('active');
       const baseUrl = window.location.origin;
       const baseUrlEl = document.getElementById('pairBaseUrlText');
       if (baseUrlEl) baseUrlEl.textContent = baseUrl;
 
+      const qrContainer = document.getElementById('pairQrCode');
+      if (qrContainer) {
+        qrContainer.innerHTML = '<div style="padding:2rem 1rem;font-size:0.84rem;color:var(--text-secondary);">Generating secure pairing QR…</div>';
+      }
+
+      let enrollmentToken = '';
+      try {
+        const res = await fetch('/api/admin/settings/observer-token');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success || !data.enrollmentToken) {
+          if (qrContainer) {
+            qrContainer.innerHTML = '<div style="padding:1rem;font-size:0.82rem;color:#b91c1c;font-weight:600;">' + (data.error || 'No observer secret configured in Cloudflare Pages.') + '</div>';
+          }
+          return;
+        }
+        enrollmentToken = data.enrollmentToken;
+      } catch (e) {
+        if (qrContainer) {
+          qrContainer.innerHTML = '<div style="padding:1rem;font-size:0.82rem;color:#b91c1c;font-weight:600;">Failed to load observer secret.</div>';
+        }
+        return;
+      }
+
       const pairPayload = JSON.stringify({
         type: "YOUPI_SMS_GATEWAY_PAIR",
         version: "v1",
-        expiresAt: Date.now() + 86400000 * 365,
+        expiresAt: Date.now() + 86400000 * 30,
         serverUrl: baseUrl,
-        enrollmentToken: "youpi-secret-key-2024",
+        enrollmentToken,
         merchantId: "00000000-0000-0000-0000-000000000001"
       });
 
-      const qrContainer = document.getElementById('pairQrCode');
       if (qrContainer) {
         qrContainer.innerHTML = '';
         if (typeof QRCode !== 'undefined') {
@@ -990,7 +1013,7 @@
             correctLevel: QRCode.CorrectLevel.M
           });
         } else {
-          qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(pairPayload)}" style="width:180px;height:180px;border-radius:10px;">`;
+          qrContainer.innerHTML = '<div style="padding:0.75rem;font-size:0.78rem;color:#475569;text-align:left;word-break:break-all;">QR library loading — refresh and reopen, or send header <code>X-Observer-Key</code> with your secret.</div>';
         }
       }
     }
